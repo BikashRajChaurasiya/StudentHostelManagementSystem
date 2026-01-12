@@ -1,20 +1,22 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package view;
+
 import controller.Controller;
 import model.Student;
 import javax.swing.*;
+import java.awt.*;
+import java.util.logging.Logger;
+
 /**
  *
  * @author Acer
  */
 public class StudentDetailsForm extends javax.swing.JFrame {
     
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(StudentDetailsForm.class.getName());
+    private static final Logger logger = Logger.getLogger(StudentDetailsForm.class.getName());
     private Controller controller;
     private AdminDashboard parentDashboard;
+    private boolean isEditing = false;
+    private String originalStudentId = "";
     
     /**
      * Creates new form StudentDetailsForm with parent dashboard
@@ -22,44 +24,218 @@ public class StudentDetailsForm extends javax.swing.JFrame {
     public StudentDetailsForm(AdminDashboard parent) {
         initComponents();
         this.parentDashboard = parent;
-        this.controller = parent.getController();
-        setupForm();
+        this.controller = new Controller();
         
-setLocationRelativeTo(parent);
-        
-        // Set close operation to dispose only
+        setupForm(false);
+        setLocationRelativeTo(parent);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
     }
     
-    private void setupForm() {
-        // Set form title
-        setTitle("Add New Student");
-        
-        // Set labels
-        jLabel1.setText("Add New Student");
-        jLabel2.setText("Student ID:");
-        jLabel3.setText("Name:");
-        jLabel5.setText("Contact:");
-        jLabel6.setText("Address:");
-        jLabel7.setText("Room Number:");
-        jButton1.setText("Submit");
-        
-         // Hide unused label
-        jLabel4.setVisible(false);
-        
-        // Set default close operation
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+    /**
+     * Creates form for editing existing student
+     */
+    public StudentDetailsForm(AdminDashboard parent, Student student) {
+        this(parent);
+        if (student != null) {
+            setFormForEditing(student);
+        }
     }
-  
-   /**
+    
+    private void setupForm(boolean forEditing) {
+        if (forEditing) {
+            setTitle("Edit Student Details");
+            jLabel1.setText("Edit Student Information");
+            jButton1.setText("Update Student");
+            jTextField1.setEditable(false);
+            isEditing = true;
+        } else {
+            setTitle("Add New Student");
+            jLabel1.setText("Add New Student");
+            jButton1.setText("Submit");
+            jTextField1.setEditable(true);
+            isEditing = false;
+        }
+    }
+    
+    private void setFormForEditing(Student student) {
+        if (student != null) {
+            originalStudentId = student.getStudentId();
+            jTextField1.setText(student.getStudentId());
+            jTextField2.setText(student.getName());
+            jTextField3.setText(student.getContact());
+            jTextField5.setText(student.getAddress());
+            jTextField4.setText(student.getRoomNumber());
+            
+            setupForm(true);
+        }
+    }
+    
+    private void submitStudent() {
+        try {
+            String studentId = jTextField1.getText().trim();
+            String name = jTextField2.getText().trim();
+            String contact = jTextField3.getText().trim();
+            String address = jTextField5.getText().trim();
+            String roomNumber = jTextField4.getText().trim();
+            
+            // Validation
+            if (studentId.isEmpty() || name.isEmpty() || contact.isEmpty() || 
+                address.isEmpty() || roomNumber.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                    "All fields are required!",
+                    "Validation Error",
+                    JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            
+            // Validate contact number
+            if (!contact.matches("\\d{10}")) {
+                JOptionPane.showMessageDialog(this,
+                    "Contact number must be 10 digits!",
+                    "Invalid Contact",
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            
+            if (isEditing) {
+                // Update existing student
+                if (parentDashboard != null) {
+                    // Find and update student in parent's list
+                    boolean updated = false;
+                    java.util.List<Student> students = parentDashboard.getStudents();
+                    for (Student student : students) {
+                        if (student.getStudentId().equals(originalStudentId)) {
+                            student.setName(name);
+                            student.setContact(contact);
+                            student.setAddress(address);
+                            student.setRoomNumber(roomNumber);
+                            updated = true;
+                            break;
+                        }
+                    }
+                    
+                    if (updated) {
+                        // Update controller
+                        controller.updateStudent(originalStudentId, name, contact, address, roomNumber);
+                        
+                        // Update fee record if room changed
+                        model.FeeRecord fee = parentDashboard.getFeeManager().getFeeRecord(originalStudentId);
+                        if (fee != null) {
+                            fee.setRoomId(roomNumber);
+                        }
+                        
+                        JOptionPane.showMessageDialog(this,
+                            "Student updated successfully!\n" +
+                            "ID: " + studentId + "\n" +
+                            "Name: " + name,
+                            "Success",
+                            JOptionPane.INFORMATION_MESSAGE);
+                        
+                        // Refresh parent dashboard
+                        parentDashboard.refreshStudentTable();
+                        parentDashboard.refreshFeeTable();
+                        dispose();
+                    } else {
+                        JOptionPane.showMessageDialog(this,
+                            "Failed to update student! Student not found.",
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            } else {
+                // Add new student
+                if (parentDashboard != null) {
+                    // Check for duplicate ID
+                    boolean duplicate = false;
+                    for (Student student : parentDashboard.getStudents()) {
+                        if (student.getStudentId().equals(studentId)) {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    
+                    if (duplicate) {
+                        JOptionPane.showMessageDialog(this,
+                            "Student ID already exists!",
+                            "Duplicate ID",
+                            JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
+                    
+                    // Create new student
+                    Student newStudent = new Student(studentId, name, contact, address, roomNumber);
+                    
+                    // Add to parent's list
+                    parentDashboard.getStudents().add(newStudent);
+                    
+                    // Add to controller
+                    controller.addStudent(studentId, name, contact, address, roomNumber);
+                    
+                    // Add fee record
+                    double roomFee = 15000.0; // Default fee, you can get from room list
+                    java.util.List<model.Room> rooms = parentDashboard.getRooms();
+                    for (model.Room room : rooms) {
+                        if (room.getRoomNumber().equals(roomNumber)) {
+                            roomFee = room.getFees();
+                            break;
+                        }
+                    }
+                    
+                    model.FeeRecord feeRecord = new model.FeeRecord(studentId, name, roomNumber, roomFee, "Pending");
+                    parentDashboard.getFeeManager().addFeeRecord(feeRecord);
+                    
+                    JOptionPane.showMessageDialog(this,
+                        "Student added successfully!\n" +
+                        "ID: " + studentId + "\n" +
+                        "Name: " + name + "\n" +
+                        "Room: " + roomNumber,
+                        "Success",
+                        JOptionPane.INFORMATION_MESSAGE);
+                    
+                    clearForm();
+                    
+                    // Refresh parent dashboard
+                    parentDashboard.refreshStudentTable();
+                    parentDashboard.refreshFeeTable();
+                    parentDashboard.updateHomeStatistics();
+                } else {
+                    JOptionPane.showMessageDialog(this,
+                        "Cannot add student. Parent dashboard not available!",
+                        "Error",
+                        JOptionPane.ERROR_MESSAGE);
+                }
+            }
+            
+        } catch (Exception e) {
+            logger.severe("Error submitting student: " + e.getMessage());
+            JOptionPane.showMessageDialog(this,
+                "Error: " + e.getMessage(),
+                "System Error",
+                JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void clearForm() {
+        jTextField1.setText("");
+        jTextField2.setText("");
+        jTextField3.setText("");
+        jTextField4.setText("");
+        jTextField5.setText("");
+        jTextField1.requestFocus();
+        setupForm(false);
+    }
+
+    /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
      * regenerated by the Form Editor.
      */
+ 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
+        jOptionPane1 = new javax.swing.JOptionPane();
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
         jLabel3 = new javax.swing.JLabel();
@@ -73,43 +249,75 @@ setLocationRelativeTo(parent);
         jTextField4 = new javax.swing.JTextField();
         jTextField5 = new javax.swing.JTextField();
         jButton1 = new javax.swing.JButton();
+        jLabel8 = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setBackground(new java.awt.Color(255, 255, 255));
+        getContentPane().setLayout(new org.netbeans.lib.awtextra.AbsoluteLayout());
 
         jLabel1.setBackground(new java.awt.Color(0, 0, 0));
         jLabel1.setFont(new java.awt.Font("Segoe UI", 3, 18)); // NOI18N
         jLabel1.setText("Student Information");
+        getContentPane().add(jLabel1, new org.netbeans.lib.awtextra.AbsoluteConstraints(167, 43, 188, 32));
 
         jLabel2.setBackground(new java.awt.Color(0, 51, 51));
         jLabel2.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel2.setText("Student ID");
+        getContentPane().add(jLabel2, new org.netbeans.lib.awtextra.AbsoluteConstraints(45, 112, 99, -1));
 
         jLabel3.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel3.setText("Name");
+        getContentPane().add(jLabel3, new org.netbeans.lib.awtextra.AbsoluteConstraints(45, 140, 99, 30));
 
         jLabel4.setText("jLabel4");
+        getContentPane().add(jLabel4, new org.netbeans.lib.awtextra.AbsoluteConstraints(318, 307, 37, 0));
 
         jLabel5.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel5.setText("Contact No.");
+        getContentPane().add(jLabel5, new org.netbeans.lib.awtextra.AbsoluteConstraints(45, 180, 99, 22));
 
         jLabel6.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel6.setText("Address");
+        getContentPane().add(jLabel6, new org.netbeans.lib.awtextra.AbsoluteConstraints(45, 215, 99, 26));
 
         jLabel7.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel7.setText("Room Number");
+        getContentPane().add(jLabel7, new org.netbeans.lib.awtextra.AbsoluteConstraints(45, 245, -1, 30));
+
+        jTextField1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField1ActionPerformed(evt);
+            }
+        });
+        getContentPane().add(jTextField1, new org.netbeans.lib.awtextra.AbsoluteConstraints(194, 112, 159, -1));
+
+        jTextField2.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField2ActionPerformed(evt);
+            }
+        });
+        getContentPane().add(jTextField2, new org.netbeans.lib.awtextra.AbsoluteConstraints(194, 145, 159, -1));
+
+        jTextField3.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField3ActionPerformed(evt);
+            }
+        });
+        getContentPane().add(jTextField3, new org.netbeans.lib.awtextra.AbsoluteConstraints(194, 181, 159, -1));
 
         jTextField4.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 jTextField4ActionPerformed(evt);
             }
         });
+        getContentPane().add(jTextField4, new org.netbeans.lib.awtextra.AbsoluteConstraints(194, 250, 159, -1));
 
         jTextField5.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 jTextField5ActionPerformed(evt);
             }
         });
+        getContentPane().add(jTextField5, new org.netbeans.lib.awtextra.AbsoluteConstraints(194, 215, 159, -1));
 
         jButton1.setBackground(new java.awt.Color(204, 204, 204));
         jButton1.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
@@ -119,222 +327,64 @@ setLocationRelativeTo(parent);
                 jButton1ActionPerformed(evt);
             }
         });
+        getContentPane().add(jButton1, new org.netbeans.lib.awtextra.AbsoluteConstraints(133, 307, 179, -1));
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(45, 45, 45)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(jLabel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel6, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel5, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel3, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel7, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addGap(50, 50, 50)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
-                    .addComponent(jTextField5, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, 159, Short.MAX_VALUE)
-                    .addComponent(jTextField3, javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jTextField1, javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jTextField2, javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jTextField4))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(0, 0, Short.MAX_VALUE)
-                        .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 188, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(133, 133, 133)
-                        .addComponent(jButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 179, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 37, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addGap(171, 171, 171))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(43, 43, 43)
-                .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(37, 37, 37)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel2)
-                    .addComponent(jTextField1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 30, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jTextField2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(10, 10, 10)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 22, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jTextField3, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(jTextField5, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(jLabel6, javax.swing.GroupLayout.DEFAULT_SIZE, 26, Short.MAX_VALUE)
-                        .addGap(2, 2, 2)))
-                .addGap(2, 2, 2)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jTextField4, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 30, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 32, Short.MAX_VALUE)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jButton1)
-                    .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 0, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(161, 161, 161))
-        );
+        jLabel8.setIcon(new javax.swing.ImageIcon(getClass().getResource("/Images/200+picsArt new post best backrond _(2022).jpg"))); // NOI18N
+        getContentPane().add(jLabel8, new org.netbeans.lib.awtextra.AbsoluteConstraints(0, 0, 520, 490));
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
- try {
-            // Get values from text fields
-            String studentId = jTextField1.getText().trim();
-            String name = jTextField2.getText().trim();
-            String contact = jTextField3.getText().trim();
-            String address = jTextField5.getText().trim();
-            String roomNumber = jTextField4.getText().trim();
-            
-            // Validate all fields are filled
-            if (studentId.isEmpty() || name.isEmpty() || contact.isEmpty() || 
-                address.isEmpty() || roomNumber.isEmpty()) {
-                
-                JOptionPane.showMessageDialog(this,
-                    "All fields are required! Please fill in all information.",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            
-            // Validate contact number (should be 10 digits)
-            if (!contact.matches("\\d{10}")) {
-                JOptionPane.showMessageDialog(this,
-                    "Contact number must be 10 digits!",
-                    "Invalid Contact",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-                 // Check if student ID already exists in parent dashboard's studentList
-            if (parentDashboard != null) {
-                java.util.LinkedList<model.Student> studentList = parentDashboard.studentList;
-                for (model.Student student : studentList) {
-                    if (student.getStudentId().equals(studentId)) {
-                        JOptionPane.showMessageDialog(this,
-                            "Student ID " + studentId + " already exists!",
-                            "Duplicate ID",
-                            JOptionPane.WARNING_MESSAGE);
-                        return;
-                    }
-                }
-            }   
-            // Create student object
-            Student student = new Student(studentId, name, contact, address, roomNumber);
-            
-            // Use the new method to add student
-boolean success = parentDashboard.addStudentFromForm(student);
+        submitStudent();
 
-if (success) {
-    JOptionPane.showMessageDialog(this,
-        "Student added successfully!\n" +
-        "ID: " + studentId + "\n" +
-        "Name: " + name + "\n" +
-        "Room: " + roomNumber,
-        "Success",
-        JOptionPane.INFORMATION_MESSAGE);
-    
-    // Close the form
-    dispose();
-
-            } else {
-                JOptionPane.showMessageDialog(this,
-                    "Failed to add student!\n" +
-                    "Possible reasons:\n" +
-                    "1. Room " + roomNumber + " might not be available\n" +
-                    "2. Student ID might already exist in system",
-                     "Add Failed",
-                    JOptionPane.ERROR_MESSAGE);
-            }
-            
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this,
-                "Please enter valid numeric values where required!",
-                "Input Error",
-                JOptionPane.ERROR_MESSAGE);
-        } catch (Exception e) {
-            logger.severe("Error adding student: " + e.getMessage());
-            JOptionPane.showMessageDialog(this,
-                "Error: " + e.getMessage(),
-                "System Error",
-                JOptionPane.ERROR_MESSAGE);
-        }
-    }   
-    // Optional: Clear form method
-    public void clearForm() {
-        jTextField1.setText("");
-        jTextField2.setText("");
-        jTextField3.setText("");
-        jTextField4.setText("");
-        jTextField5.setText("");
-        jTextField1.requestFocus();
-    }
-    
-    // Optional: Set form for editing existing student
-    public void setFormForEditing(Student student) {
-        setTitle("Edit Student Details");
-        jLabel1.setText("Edit Student Information");
-        
-        if (student != null) {
-            jTextField1.setText(student.getStudentId());
-            jTextField2.setText(student.getName());
-            jTextField3.setText(student.getContact());
-            jTextField5.setText(student.getAddress());
-            jTextField4.setText(student.getRoomNumber());
-            
-            // Make ID field read-only for editing
-            jTextField1.setEditable(false);
-        }             
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jTextField5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField5ActionPerformed
-            if (evt.getSource() == jTextField5) {
-        jButton1.requestFocus();
-    }                         
-
+        jTextField4.requestFocus();
     }//GEN-LAST:event_jTextField5ActionPerformed
 
     private void jTextField4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField4ActionPerformed
-         if (evt.getSource() == jTextField4) {
-        jTextField5.requestFocus();
-    }
+        if (evt.getActionCommand() != null && !evt.getActionCommand().isEmpty()) {
+            submitStudent();
+        }
     }//GEN-LAST:event_jTextField4ActionPerformed
 
-    /**
+    private void jTextField3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField3ActionPerformed
+        jTextField5.requestFocus();        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField3ActionPerformed
+
+    private void jTextField2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField2ActionPerformed
+        jTextField3.requestFocus();
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField2ActionPerformed
+
+    private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
+        jTextField2.requestFocus();        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField1ActionPerformed
+
+     /**
      * @param args the command line arguments
      */
-   public static void main(String args[]) {
-        // For testing only - create a simple test frame
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                // Create a mock parent dashboard for testing
-                AdminDashboard mockParent = null;
-                try {
-                    // Create a simple test form
-                    StudentDetailsForm form = new StudentDetailsForm(mockParent);
-                    form.setVisible(true);
-                } catch (Exception e) {
-                    JOptionPane.showMessageDialog(null,
-                        "This form should be opened from Admin Dashboard.\n" +
-                        "Error: " + e.getMessage(),
-                        "Form Error",
-                        JOptionPane.ERROR_MESSAGE);
+    public static void main(String args[]) {
+        /* Set the Nimbus look and feel */
+        try {
+            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
+                if ("Nimbus".equals(info.getName())) {
+                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
+                    break;
                 }
             }
-             });
-    }
+        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | javax.swing.UnsupportedLookAndFeelException ex) {
+            java.util.logging.Logger.getLogger(StudentDetailsForm.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
+        }
 
+        /* Create and display the form */
+        java.awt.EventQueue.invokeLater(() -> {
+            // For testing only - create with null parent
+            new StudentDetailsForm(null).setVisible(true);
+        });
+    }
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
     private javax.swing.JLabel jLabel1;
@@ -344,6 +394,8 @@ if (success) {
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
     private javax.swing.JLabel jLabel7;
+    private javax.swing.JLabel jLabel8;
+    private javax.swing.JOptionPane jOptionPane1;
     private javax.swing.JTextField jTextField1;
     private javax.swing.JTextField jTextField2;
     private javax.swing.JTextField jTextField3;

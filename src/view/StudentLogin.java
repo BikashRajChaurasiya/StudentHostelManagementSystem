@@ -1,29 +1,138 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package view;
 
-/**
- *
- * @author Acer
- */
+import controller.Controller;
+import model.Student;
+import javax.swing.*;
+import java.util.List;
+import java.util.HashMap;
+
 public class StudentLogin extends javax.swing.JFrame {
     
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(StudentLogin.class.getName());
-
+    private static final java.util.logging.Logger logger = 
+        java.util.logging.Logger.getLogger(StudentLogin.class.getName());
+    
+    // Store student credentials (name as username, ID as password)
+    private HashMap<String, String> studentCredentials;
+    private List<Student> studentList;
+    private List<model.Room> roomList;
+    private model.FeeManager feeManager;
+    
     /**
      * Creates new form StudentLogin
      */
-    public StudentLogin() {
+    public StudentLogin(List<Student> students, List<model.Room> rooms, model.FeeManager feeManager) {
         initComponents();
+        this.studentList = students;
+        this.roomList = rooms;
+        this.feeManager = feeManager;
+        this.studentCredentials = new HashMap<>();
+        
+        initializeForm();
+        loadStudentCredentials();
+    }
+    
+    public StudentLogin() {
+        this(null, null, null);
+    }
+    
+    private void initializeForm() {
+        setTitle("Student Login");
+        setLocationRelativeTo(null);
+    }
+    
+    private void loadStudentCredentials() {
+        if (studentList != null) {
+            studentCredentials.clear();
+            for (Student student : studentList) {
+                // Use name as username, ID as password
+                studentCredentials.put(student.getName(), student.getStudentId());
+            }
+        }
+    }
+    
+    private void login() {
+        try {
+            String username = jTextField1.getText().trim();
+            String password = jTextField2.getText().trim();
+            
+            // Validation
+            if (username.isEmpty() || password.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                    "Please enter both username and password!",
+                    "Validation Error",
+                    JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            
+            // Check credentials
+            String expectedPassword = studentCredentials.get(username);
+            if (expectedPassword != null && expectedPassword.equals(password)) {
+                // Find the student
+                Student loggedInStudent = null;
+                for (Student student : studentList) {
+                    if (student.getName().equals(username) && student.getStudentId().equals(password)) {
+                        loggedInStudent = student;
+                        break;
+                    }
+                }
+                
+                if (loggedInStudent != null) {
+                    // Successful login
+                    JOptionPane.showMessageDialog(this,
+                        "Login successful!\n" +
+                        "Welcome " + loggedInStudent.getName() + "!\n" +
+                        "Student ID: " + loggedInStudent.getStudentId(),
+                        "Success",
+                        JOptionPane.INFORMATION_MESSAGE);
+                    
+                    // Open student dashboard with all necessary data
+                    StudentDashboard dashboard = new StudentDashboard(
+                        loggedInStudent.getStudentId(),
+                        roomList,
+                        feeManager,
+                        studentList
+                    );
+                    dashboard.setVisible(true);
+                    dispose();
+                } else {
+                    JOptionPane.showMessageDialog(this,
+                        "Student not found in system!",
+                        "Login Failed",
+                        JOptionPane.ERROR_MESSAGE);
+                }
+            } else {
+                JOptionPane.showMessageDialog(this,
+                    "Invalid credentials!\n\n" +
+                    "Use your NAME as username\n" +
+                    "and STUDENT ID as password\n\n" +
+                    "Example:\n" +
+                    "Username: Bikash Raj\n" +
+                    "Password: 1001",
+                    "Login Failed",
+                    JOptionPane.ERROR_MESSAGE);
+            }
+            
+        } catch (Exception e) {
+            logger.severe("Login error: " + e.getMessage());
+            JOptionPane.showMessageDialog(this,
+                "Error during login: " + e.getMessage(),
+                "System Error",
+                JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void register() {
+        JOptionPane.showMessageDialog(this,
+            "Student registration is handled by the hostel administration.\n" +
+            "Please contact the admin office for registration.\n\n" +
+            "Once registered, you can login with:\n" +
+            "Username: Your Full Name\n" +
+            "Password: Your Student ID",
+            "Registration Information",
+            JOptionPane.INFORMATION_MESSAGE);
     }
 
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
+    
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -50,6 +159,11 @@ public class StudentLogin extends javax.swing.JFrame {
         jButton1.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jButton1.setForeground(new java.awt.Color(255, 255, 255));
         jButton1.setText("Login");
+        jButton1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton1ActionPerformed(evt);
+            }
+        });
 
         jButton2.setBackground(new java.awt.Color(0, 51, 51));
         jButton2.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
@@ -153,18 +267,20 @@ public class StudentLogin extends javax.swing.JFrame {
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jTextField2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField2ActionPerformed
-        // TODO add your handling code here:
+        if (evt.getSource() == jTextField2) {
+            login();
+        }
     }//GEN-LAST:event_jTextField2ActionPerformed
 
-    /**
+    private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
+       login();
+    }//GEN-LAST:event_jButton1ActionPerformed
+
+     /**
      * @param args the command line arguments
      */
     public static void main(String args[]) {
         /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
         try {
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
@@ -172,15 +288,15 @@ public class StudentLogin extends javax.swing.JFrame {
                     break;
                 }
             }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
+        } catch (Exception ex) {
             logger.log(java.util.logging.Level.SEVERE, null, ex);
         }
-        //</editor-fold>
 
         /* Create and display the form */
-        java.awt.EventQueue.invokeLater(() -> new StudentLogin().setVisible(true));
+        java.awt.EventQueue.invokeLater(() -> {
+            new StudentLogin().setVisible(true);
+        });
     }
-
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
     private javax.swing.JButton jButton2;

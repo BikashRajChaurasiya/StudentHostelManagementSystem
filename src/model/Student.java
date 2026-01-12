@@ -1,11 +1,11 @@
 package model;
 
 public class Student {
-    private String studentId;  // Changed from int to String
+    private String studentId;  
     private String name;
     private String contact;
     private String address;
-    private String roomNumber; // Changed from int to String
+    private String roomNumber;
     
     // Constructor with String parameters (matching your AdminDashboard usage)
     public Student(String studentId, String name, String contact, String address, String roomNumber) {
@@ -57,8 +57,7 @@ public class Student {
     public void setRoomNumber(String roomNumber) { 
         this.roomNumber = roomNumber; 
     }
-    
-    // Additional useful methods
+   
     public boolean hasId(String id) {
         return this.studentId.equals(id);
     }

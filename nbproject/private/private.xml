@@ -3,16 +3,20 @@
     <editor-bookmarks xmlns="http://www.netbeans.org/ns/editor-bookmarks/2" lastBookmarkId="0"/>
     <open-files xmlns="http://www.netbeans.org/ns/projectui-open-files/2">
         <group>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/controller/Controller.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/model/Room.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/StudentLogin.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/model/RoomManager.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/AdminDashboard.java</file>
             <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/HomePage.java</file>
             <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/Login.java</file>
-            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/Images/pic.jpeg</file>
-            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/AdminDashboard.java</file>
-            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/Register.java</file>
-            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/StudentDashboard.java</file>
-            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/StudentLogin.java</file>
-            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/StudentRegistration.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/model/Student.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/model/FeeRecord.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/model/FeeManager.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/model/BubbleSort.java</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/model/Hostel.java</file>
             <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/StudentDetailsForm.java</file>
-            <file>file:/C:/Users/Acer/AppData/Local/NetBeans/Cache/28/jshell/junk/console.jsh</file>
+            <file>file:/C:/Users/Acer/OneDrive/Desktop/New%20Folder/StudentHostelManagement/src/view/StudentDashboard.java</file>
         </group>
     </open-files>
 </project-private>

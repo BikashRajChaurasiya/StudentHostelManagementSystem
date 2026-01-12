@@ -12,6 +12,7 @@ public class Room {
     private boolean occupied;
     private String studentId;   // Track which student occupies this room
     private String studentName; // Optional: for quick reference
+    private String status;      // Additional status field for more states
     
     // Constructor 1: Basic room details
     public Room(String roomNumber, String roomName, String block, double fees) {
@@ -22,6 +23,7 @@ public class Room {
         this.occupied = false; // initially vacant
         this.studentId = null;
         this.studentName = null;
+        this.status = "Available"; // Default status
     }
     
     // Constructor 2: With occupancy information
@@ -34,6 +36,7 @@ public class Room {
         this.occupied = occupied;
         this.studentId = studentId;
         this.studentName = studentName;
+        this.status = occupied ? "Occupied" : "Available";
     }
     
     // Constructor 3: For backward compatibility with int room number
@@ -41,7 +44,18 @@ public class Room {
         this(String.valueOf(roomNumber), roomName, block, fees);
     }
     
-    // Getters and Setters
+    // Constructor 4: With status
+    public Room(String roomNumber, String roomName, String block, double fees, String status) {
+        this.roomNumber = roomNumber;
+        this.roomName = roomName;
+        this.block = block;
+        this.fees = fees;
+        this.status = status;
+        this.occupied = "Occupied".equals(status);
+    }
+    
+    // ========== GETTERS AND SETTERS ==========
+    
     public String getRoomNumber() {
         return roomNumber;
     }
@@ -87,7 +101,7 @@ public class Room {
     }
     
     public boolean isOccupied() {
-        return occupied;
+        return occupied || "Occupied".equals(status);
     }
     
     public void setOccupied(boolean occupied) {
@@ -95,6 +109,9 @@ public class Room {
         if (!occupied) {
             this.studentId = null;
             this.studentName = null;
+            this.status = "Available";
+        } else {
+            this.status = "Occupied";
         }
     }
     
@@ -104,7 +121,13 @@ public class Room {
     
     public void setStudentId(String studentId) {
         this.studentId = studentId;
-        this.occupied = (studentId != null && !studentId.trim().isEmpty());
+        if (studentId != null && !studentId.trim().isEmpty()) {
+            this.occupied = true;
+            this.status = "Occupied";
+        } else {
+            this.occupied = false;
+            this.status = "Available";
+        }
     }
     
     public String getStudentName() {
@@ -115,40 +138,72 @@ public class Room {
         this.studentName = studentName;
     }
     
-    // Occupancy management methods
+    public String getStatus() {
+        return status;
+    }
+    
+    public void setStatus(String status) {
+        this.status = status;
+        if ("Occupied".equals(status)) {
+            this.occupied = true;
+        } else if ("Available".equals(status)) {
+            this.occupied = false;
+            this.studentId = null;
+            this.studentName = null;
+        } else if ("Maintenance".equals(status)) {
+            this.occupied = false;
+            this.studentId = null;
+            this.studentName = null;
+        }
+    }
+    
+    // For backward compatibility with GUI components
+    public String getRoomCharge() {
+        return String.format("Rs. %.2f", fees);
+    }
+    
+    // ========== OCCUPANCY MANAGEMENT METHODS ==========
+    
     public boolean occupyRoom(String studentId, String studentName) {
-        if (this.occupied) {
+        if (this.occupied || "Occupied".equals(this.status)) {
             return false; // Room already occupied
+        }
+        
+        if ("Maintenance".equals(this.status)) {
+            return false; // Room under maintenance
         }
         
         this.studentId = studentId;
         this.studentName = studentName;
         this.occupied = true;
+        this.status = "Occupied";
         return true;
     }
     
     public boolean vacateRoom() {
-        if (!this.occupied) {
+        if (!this.occupied && !"Occupied".equals(this.status)) {
             return false; // Room already vacant
         }
         
         this.studentId = null;
         this.studentName = null;
         this.occupied = false;
+        this.status = "Available";
         return true;
     }
     
     public boolean isAvailable() {
-        return !occupied;
+        return !occupied && "Available".equals(status);
     }
     
-    // Room status information
-    public String getStatus() {
-        return occupied ? "Occupied" : "Available";
+    public boolean isUnderMaintenance() {
+        return "Maintenance".equals(status);
     }
+    
+    // ========== ROOM INFORMATION METHODS ==========
     
     public String getOccupantInfo() {
-        if (occupied && studentId != null) {
+        if (("Occupied".equals(status) || occupied) && studentId != null) {
             return "Student ID: " + studentId + 
                    (studentName != null ? " (" + studentName + ")" : "");
         }
@@ -160,8 +215,8 @@ public class Room {
         return "Room " + roomNumber + 
                " - " + roomName + 
                " (Block: " + block + 
-               ", Fees: $" + String.format("%.2f", fees) + 
-               ", Status: " + getStatus() + ")";
+               ", Fees: Rs. " + String.format("%.2f", fees) + 
+               ", Status: " + status + ")";
     }
     
     @Override
@@ -172,6 +227,7 @@ public class Room {
                 ", block='" + block + '\'' +
                 ", fees=" + fees +
                 ", occupied=" + occupied +
+                ", status='" + status + '\'' +
                 ", studentId='" + studentId + '\'' +
                 ", studentName='" + studentName + '\'' +
                 '}';
@@ -190,7 +246,8 @@ public class Room {
         return roomNumber.hashCode();
     }
     
-    // Static utility methods
+    // ========== STATIC UTILITY METHODS ==========
+    
     public static boolean isValidRoomNumber(String roomNumber) {
         if (roomNumber == null || roomNumber.trim().isEmpty()) {
             return false;
@@ -204,8 +261,58 @@ public class Room {
         return roomNumber.trim().toUpperCase();
     }
     
+    public static boolean isValidStatus(String status) {
+        return status != null && 
+               (status.equals("Available") || 
+                status.equals("Occupied") || 
+                status.equals("Maintenance"));
+    }
+    
+    // ========== OTHER METHODS ==========
+    
     // Create a deep copy of the room
     public Room copy() {
-        return new Room(roomNumber, roomName, block, fees, occupied, studentId, studentName);
+        Room copy = new Room(roomNumber, roomName, block, fees, occupied, studentId, studentName);
+        copy.setStatus(status);
+        return copy;
+    }
+    
+    // Mark room for maintenance
+    public boolean markForMaintenance() {
+        if ("Occupied".equals(status) || occupied) {
+            return false; // Cannot put occupied room under maintenance
+        }
+        this.status = "Maintenance";
+        this.occupied = false;
+        this.studentId = null;
+        this.studentName = null;
+        return true;
+    }
+    
+    // Complete maintenance
+    public boolean completeMaintenance() {
+        if (!"Maintenance".equals(status)) {
+            return false; // Room not under maintenance
+        }
+        this.status = "Available";
+        return true;
+    }
+    
+    // Get room information for table display
+    public Object[] toTableRow() {
+        return new Object[] {
+            roomNumber,
+            roomName,
+            block,
+            studentId != null ? studentId : "N/A",
+            String.format("Rs. %.2f", fees),
+            status
+        };
+    }
+    
+    // Check if room is suitable for a student
+    public boolean isSuitableForStudent(double maxBudget) {
+        if (!isAvailable()) return false;
+        return fees <= maxBudget;
     }
 }

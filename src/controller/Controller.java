@@ -173,4 +173,12 @@ public class Controller {
                 .sorted((s1, s2) -> s1.getRoomNumber().compareTo(s2.getRoomNumber()))
                 .collect(java.util.stream.Collectors.toList());
     }
+
+    public void vacateRoom(String roomNumber) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    public boolean assignStudentToRoom(String roomNumber, String studentId, String name) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
 }
