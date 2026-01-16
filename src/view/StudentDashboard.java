@@ -1,334 +1,264 @@
 package view;
 
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
 import controller.Controller;
+import model.FeeRecord;
 import model.Student;
 import model.Room;
-import model.FeeRecord;
-import model.FeeManager;
-import java.util.List;
-import java.util.ArrayList;
-import java.awt.*;
+import javax.swing.*;
+import javax.swing.table.*;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
+import java.awt.*;
 
 public class StudentDashboard extends javax.swing.JFrame {
+    private Controller controller;
     private String studentId;
     private Student currentStudent;
-    private List<Room> hostelRooms;
-    private FeeManager feeManager;
-    private Controller controller;
     
-    private static final java.util.logging.Logger logger = 
-        java.util.logging.Logger.getLogger(StudentDashboard.class.getName());
-
-    /**
-     * Creates new form StudentDashboard
-     */
-    public StudentDashboard(String studentId, List<Room> rooms, FeeManager feeManager, List<Student> allStudents) {
+    public StudentDashboard(String studentId, Controller controller) {
         initComponents();
+        this.controller = controller;
         this.studentId = studentId;
-        this.hostelRooms = rooms;
-        this.feeManager = feeManager;
-        this.controller = new Controller();
+        this.currentStudent = controller.getStudentById(studentId);
+        initializeForm();
+        showHomePanel();
+    }
+    
+    public StudentDashboard(String studentId) {
+        this(studentId, new Controller());
+    }
+    
+    // Initialize the form
+    private void initializeForm() {
+        setTitle("Student Dashboard - Hostel Management System");
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         
-        // Find current student from all students
-        for (Student student : allStudents) {
-            if (student.getStudentId().equals(studentId)) {
-                this.currentStudent = student;
-                break;
-            }
-        }
+        // Set background colors
+        jPanel2.setBackground(new Color(102, 0, 0));
+        jPanel1.setBackground(new Color(255, 204, 255));
         
-        if (this.currentStudent == null) {
-            JOptionPane.showMessageDialog(this, "Student not found!", "Error", JOptionPane.ERROR_MESSAGE);
-            dispose();
-            return;
-        }
+        // Add action listeners
+        jButton1.addActionListener(e -> showHostelInfoPanel());
+        jButton2.addActionListener(e -> showFeePaymentPanel());
+        jButton3.addActionListener(e -> logout());
+        jButton4.addActionListener(e -> showHomePanel());
         
-        initializeDashboard();
-        loadStudentInfo();
-        loadFeeInfo();
+        // Load student details
+        loadStudentDetails();
+    }
+    
+    // Switch to home panel
+    private void showHomePanel() {
+        jPanel1.removeAll();
+        jPanel1.add(jPanel5, BorderLayout.CENTER);
+        jPanel1.revalidate();
+        jPanel1.repaint();
+        loadStudentDetails();
+    }
+    
+    // Switch to hostel info panel
+    private void showHostelInfoPanel() {
+        jPanel1.removeAll();
+        jPanel1.add(jPanel3, BorderLayout.CENTER);
+        jPanel1.revalidate();
+        jPanel1.repaint();
         loadHostelInfo();
     }
     
-    private void initializeDashboard() {
-        setTitle("Student Dashboard - " + currentStudent.getName());
-        setLocationRelativeTo(null);
+    // Switch to fee payment panel
+    private void showFeePaymentPanel() {
+        jPanel1.removeAll();
+        jPanel1.add(jPanel4, BorderLayout.CENTER);
+        jPanel1.revalidate();
+        jPanel1.repaint();
+        //loadFeeDetails();
     }
     
-    private void loadStudentInfo() {
-        jPanel5.removeAll();
-        jPanel5.setLayout(new BorderLayout());
-        
-        JPanel infoPanel = new JPanel(new GridLayout(5, 2, 10, 10));
-        infoPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        infoPanel.setBackground(new Color(255, 204, 255));
-        
-        // Student Information Labels
-        Font labelFont = new Font("Segoe UI", Font.BOLD, 14);
-        Font valueFont = new Font("Segoe UI", Font.PLAIN, 14);
-        
-        JLabel idLabel = new JLabel("Student ID:");
-        idLabel.setFont(labelFont);
-        JLabel idValue = new JLabel(currentStudent.getStudentId());
-        idValue.setFont(valueFont);
-        
-        JLabel nameLabel = new JLabel("Name:");
-        nameLabel.setFont(labelFont);
-        JLabel nameValue = new JLabel(currentStudent.getName());
-        nameValue.setFont(valueFont);
-        
-        JLabel contactLabel = new JLabel("Contact:");
-        contactLabel.setFont(labelFont);
-        JLabel contactValue = new JLabel(currentStudent.getContact());
-        contactValue.setFont(valueFont);
-        
-        JLabel addressLabel = new JLabel("Address:");
-        addressLabel.setFont(labelFont);
-        JLabel addressValue = new JLabel(currentStudent.getAddress());
-        addressValue.setFont(valueFont);
-        
-        JLabel roomLabel = new JLabel("Room Number:");
-        roomLabel.setFont(labelFont);
-        JLabel roomValue = new JLabel(currentStudent.getRoomNumber());
-        roomValue.setFont(valueFont);
-        
-        // Add to panel
-        infoPanel.add(idLabel);
-        infoPanel.add(idValue);
-        infoPanel.add(nameLabel);
-        infoPanel.add(nameValue);
-        infoPanel.add(contactLabel);
-        infoPanel.add(contactValue);
-        infoPanel.add(addressLabel);
-        infoPanel.add(addressValue);
-        infoPanel.add(roomLabel);
-        infoPanel.add(roomValue);
-        
-        // Title
-        JLabel titleLabel = new JLabel("STUDENT INFORMATION", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI Black", Font.BOLD, 18));
-        titleLabel.setForeground(new Color(102, 0, 0));
-        
-        jPanel5.add(titleLabel, BorderLayout.NORTH);
-        jPanel5.add(infoPanel, BorderLayout.CENTER);
-        
-        jPanel5.revalidate();
-        jPanel5.repaint();
-    }
-    
-    private void loadHostelInfo() {
-        jPanel3.removeAll();
-        jPanel3.setLayout(new BorderLayout());
-        
-        // Calculate hostel statistics
-        int totalRooms = hostelRooms.size();
-        int availableRooms = 0;
-        int occupiedRooms = 0;
-        int maintenanceRooms = 0;
-        
-        for (Room room : hostelRooms) {
-            if ("Available".equals(room.getStatus())) {
-                availableRooms++;
-            } else if ("Occupied".equals(room.getStatus())) {
-                occupiedRooms++;
-            } else if ("Maintenance".equals(room.getStatus())) {
-                maintenanceRooms++;
-            }
-        }
-        
-        // Create statistics panel
-        JPanel statsPanel = new JPanel(new GridLayout(7, 2, 15, 15));
-        statsPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        statsPanel.setBackground(new Color(255, 204, 255));
-        
-        Font labelFont = new Font("Segoe UI", Font.BOLD, 14);
-        Font valueFont = new Font("Segoe UI", Font.PLAIN, 14);
-        
-        // Add statistics
-        addStatRow(statsPanel, "Total Rooms:", String.valueOf(totalRooms), labelFont, valueFont);
-        addStatRow(statsPanel, "Available Rooms:", String.valueOf(availableRooms), labelFont, valueFont);
-        addStatRow(statsPanel, "Occupied Rooms:", String.valueOf(occupiedRooms), labelFont, valueFont);
-        addStatRow(statsPanel, "Under Maintenance:", String.valueOf(maintenanceRooms), labelFont, valueFont);
-        addStatRow(statsPanel, "Facility 1:", "High Speed WiFi", labelFont, valueFont);
-        addStatRow(statsPanel, "Facility 2:", "24/7 Security", labelFont, valueFont);
-        addStatRow(statsPanel, "Facility 3:", "Laundry Service", labelFont, valueFont);
-        
-        // Title
-        JLabel titleLabel = new JLabel("HOSTEL INFORMATION", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI Black", Font.BOLD, 18));
-        titleLabel.setForeground(new Color(102, 0, 0));
-        
-        jPanel3.add(titleLabel, BorderLayout.NORTH);
-        jPanel3.add(statsPanel, BorderLayout.CENTER);
-        
-        jPanel3.revalidate();
-        jPanel3.repaint();
-    }
-    
-    private void addStatRow(JPanel panel, String label, String value, Font labelFont, Font valueFont) {
-        JLabel statLabel = new JLabel(label);
-        statLabel.setFont(labelFont);
-        JLabel statValue = new JLabel(value);
-        statValue.setFont(valueFont);
-        
-        panel.add(statLabel);
-        panel.add(statValue);
-    }
-    
-    private void loadFeeInfo() {
-        jPanel4.removeAll();
-        jPanel4.setLayout(new BorderLayout());
-        
-        // Get student's fee records
-        List<FeeRecord> studentFees = feeManager.getStudentFeeRecords(studentId);
-        
-        if (studentFees.isEmpty()) {
-            // Create a default fee record
-            FeeRecord defaultFee = new FeeRecord(
-                studentId,
-                currentStudent.getName(),
-                currentStudent.getRoomNumber(),
-                getRoomFee(currentStudent.getRoomNumber()),
-                "Pending"
-            );
-            feeManager.addFeeRecord(defaultFee);
-            studentFees = feeManager.getStudentFeeRecords(studentId);
-        }
-        
-        // Create fee table
-        String[] columnNames = {"Student ID", "Amount", "Status", "Due Date", "Payment Date"};
-        DefaultTableModel model = new DefaultTableModel(columnNames, 0);
-        
-        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
-        String currentDate = dateFormat.format(new Date());
-        
-        for (FeeRecord fee : studentFees) {
-            Object[] row = {
-                fee.getStudentId(),
-                String.format("Rs. %.2f", fee.getAmount()),
-                fee.getStatus(),
-                getNextDueDate(), // Due date is next month
-                "Paid".equals(fee.getStatus()) ? currentDate : "Not Paid"
-            };
-            model.addRow(row);
-        }
-        
-        JTable feeTable = new JTable(model);
-        feeTable.setRowHeight(30);
-        feeTable.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        feeTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 14));
-        
-        JScrollPane scrollPane = new JScrollPane(feeTable);
-        
-        // Create payment button
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 10));
-        buttonPanel.setBackground(new Color(255, 204, 255));
-        
-        JButton payButton = new JButton("Pay Fee Now");
-        payButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        payButton.setBackground(new Color(0, 51, 51));
-        payButton.setForeground(Color.WHITE);
-        payButton.addActionListener(e -> makePayment());
-        
-        JButton refreshButton = new JButton("Refresh");
-        refreshButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        refreshButton.setBackground(new Color(102, 0, 0));
-        refreshButton.setForeground(Color.WHITE);
-        refreshButton.addActionListener(e -> loadFeeInfo());
-        
-        buttonPanel.add(payButton);
-        buttonPanel.add(refreshButton);
-        
-        // Title
-        JLabel titleLabel = new JLabel("FEE PAYMENT HISTORY", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI Black", Font.BOLD, 18));
-        titleLabel.setForeground(new Color(102, 0, 0));
-        
-        jPanel4.add(titleLabel, BorderLayout.NORTH);
-        jPanel4.add(scrollPane, BorderLayout.CENTER);
-        jPanel4.add(buttonPanel, BorderLayout.SOUTH);
-        
-        jPanel4.revalidate();
-        jPanel4.repaint();
-    }
-    
-    private String getNextDueDate() {
-        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
-        Date date = new Date();
-        // Add 30 days for next due date
-        long nextMonth = date.getTime() + (30L * 24 * 60 * 60 * 1000);
-        return dateFormat.format(new Date(nextMonth));
-    }
-    
-    private double getRoomFee(String roomNumber) {
-        for (Room room : hostelRooms) {
-            if (room.getRoomNumber().equals(roomNumber)) {
-                return room.getFees();
-            }
-        }
-        return 15000.0; // Default fee
-    }
-    
-    private void makePayment() {
-        try {
-            List<FeeRecord> studentFees = feeManager.getStudentFeeRecords(studentId);
-            if (studentFees.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "No fee records found!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+    // Load student details in home panel
+    private void loadStudentDetails() {
+        if (currentStudent != null) {
+            jTextField1.setText(currentStudent.getStudentId());
+            jTextField2.setText(currentStudent.getName());
+            jTextField3.setText(currentStudent.getContact());
+            jTextField4.setText(currentStudent.getAddress());
+            jTextField5.setText(currentStudent.getRoomNumber());
             
-            FeeRecord feeToPay = studentFees.get(0);
-            
-            if ("Paid".equals(feeToPay.getStatus())) {
-                JOptionPane.showMessageDialog(this, "Fee already paid!", "Information", JOptionPane.INFORMATION_MESSAGE);
-                return;
-            }
-            
-            String[] paymentMethods = {"Esewa", "Khalti", "Bank Transfer", "Cash"};
-            int choice = JOptionPane.showOptionDialog(this,
-                "Pay Rs. " + String.format("%.2f", feeToPay.getAmount()) + "?\n\n" +
-                "Select payment method:",
-                "Confirm Payment",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.QUESTION_MESSAGE,
-                null,
-                paymentMethods,
-                paymentMethods[0]);
-            
-            if (choice >= 0 && choice < paymentMethods.length) {
-                boolean success = feeManager.markAsPaid(studentId);
-                if (success) {
-                    JOptionPane.showMessageDialog(this,
-                        "Payment successful!\n" +
-                        "Amount: Rs. " + String.format("%.2f", feeToPay.getAmount()) + "\n" +
-                        "Method: " + paymentMethods[choice] + "\n" +
-                        "Status: Paid\n\n" +
-                        "Thank you for your payment!",
-                        "Payment Confirmed",
-                        JOptionPane.INFORMATION_MESSAGE);
-                    
-                    loadFeeInfo();
+            // Get fee record
+            FeeRecord feeRecord = controller.getFeeRecord(studentId);
+            if (feeRecord != null) {
+                jTextField6.setText("Rs. " + feeRecord.getAmount());
+                
+                // Update status color
+                if (feeRecord.getStatus().equalsIgnoreCase("Paid")) {
+                    jTextField6.setForeground(new Color(0, 150, 0));
+                } else if (feeRecord.getStatus().equalsIgnoreCase("Over Due")) {
+                    jTextField6.setForeground(new Color(200, 0, 0));
                 } else {
-                    JOptionPane.showMessageDialog(this,
-                        "Payment failed! Please try again.",
-                        "Payment Error",
-                        JOptionPane.ERROR_MESSAGE);
+                    jTextField6.setForeground(new Color(200, 100, 0));
+                }
+            } else {
+                jTextField6.setText("No fee record");
+                jTextField6.setForeground(Color.BLACK);
+            }
+        }
+    }
+    
+    // Load hostel information
+    private void loadHostelInfo() {
+        try {
+            // Update hostel statistics
+            jTextField7.setText(String.valueOf(controller.getRoomManager().getTotalRooms()));
+            jTextField8.setText(String.valueOf(controller.getRoomManager().getAvailableRoomsCount()));
+            jTextField9.setText(String.valueOf(controller.getRoomManager().getOccupiedRoomsCount()));
+            
+            // Count maintenance rooms
+            int maintenanceRooms = 0;
+            List<Room> allRooms = controller.getAllRooms();
+            if (allRooms != null) {
+                for (Room room : allRooms) {
+                    if (room.getStatus() != null && 
+                        room.getStatus().equalsIgnoreCase("Maintenance")) {
+                        maintenanceRooms++;
+                    }
                 }
             }
+            jTextField10.setText(String.valueOf(maintenanceRooms));
             
+            // Total revenue
+            jTextField11.setText("Rs. " + controller.getTotalRevenue());
+            
+            // Student's room
+            if (currentStudent != null) {
+                jTextField12.setText(currentStudent.getRoomNumber());
+            }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error making payment: " + e.getMessage(),
-                "System Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Payment error: " + e.getMessage());
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this, "Error loading hostel info", "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
+    
+    
+    // Process payment
+    private void processPayment(FeeRecord feeRecord) {
+        if (feeRecord == null) {
+            JOptionPane.showMessageDialog(this, "Invalid fee record!", "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        // Confirm payment
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Pay Rs. " + feeRecord.getAmount() + " for hostel fee?",
+            "Confirm Payment",
+            JOptionPane.YES_NO_OPTION);
+        
+        if (confirm == JOptionPane.YES_OPTION) {
+            // Record the payment
+            boolean paymentSuccess = controller.recordPayment(studentId);
+            
+            if (paymentSuccess) {
+                JOptionPane.showMessageDialog(this,
+                    "Payment Successful! Your fee has been paid.",
+                    "Success",
+                    JOptionPane.INFORMATION_MESSAGE);
+                
+                // Refresh panels
+                showFeePaymentPanel();
+                loadStudentDetails();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                    "Payment Failed! Please try again or contact administration.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+    private void loadFeeHistory() {
+    FeeRecord fee = controller.getFeeRecord(studentId);
+
+    if (fee != null) {
+        jTextField13.setText(fee.getStudentId());
+        jTextField14.setText(fee.getStudentName());
+        jTextField15.setText(fee.getRoomId());
+        jTextField16.setText("Rs. " + fee.getAmount() + " (" + fee.getStatus() + ")");
+
+        if (fee.getStatus().equalsIgnoreCase("Paid")) {
+            jTextField16.setForeground(new Color(0,150,0));
+        } else if (fee.getStatus().equalsIgnoreCase("Over Due")) {
+            jTextField16.setForeground(Color.RED);
+        } else {
+            jTextField16.setForeground(new Color(200,100,0));
+        }
+    } else {
+        jTextField13.setText("N/A");
+        jTextField14.setText("N/A");
+        jTextField15.setText("N/A");
+        jTextField16.setText("No Record");
+    }
+}
+
+
+    // Logout
+    private void logout() {
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Are you sure you want to log out?",
+            "Confirm Logout",
+            JOptionPane.YES_NO_OPTION);
+        
+        if (confirm == JOptionPane.YES_OPTION) {
+            dispose();
+            // Return to login page (assuming HomePage is the login page)
+            new HomePage().setVisible(true);
+        }
+    }
+    private void processFeePayment() {
+    FeeRecord fee = controller.getFeeRecord(studentId);
+
+    if (fee == null) {
+        JOptionPane.showMessageDialog(this, "No fee record found!");
+        return;
+    }
+
+    if (fee.getStatus().equalsIgnoreCase("Paid")) {
+        JOptionPane.showMessageDialog(this, "Fee already paid!");
+        return;
+    }
+
+    int confirm = JOptionPane.showConfirmDialog(
+        this,
+        "Pay Rs. " + fee.getAmount() + " ?",
+        "Confirm Payment",
+        JOptionPane.YES_NO_OPTION
+    );
+
+    if (confirm == JOptionPane.YES_OPTION) {
+        boolean success = controller.recordPayment(studentId);
+
+        if (success) {
+            JOptionPane.showMessageDialog(this, "Payment Successful!");
+            loadFeeHistory();
+            loadStudentDetails(); // updates Home panel
+        } else {
+            JOptionPane.showMessageDialog(this, "Payment failed!");
+        }
+    }
+}
+
+    // Getters
+    public String getStudentId() {
+        return studentId;
+    }
+    
+    public Student getCurrentStudent() {
+        return currentStudent;
+    }
+
    
-    @SuppressWarnings("unchecked")
+    
+    
+   
+  @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
@@ -342,10 +272,50 @@ public class StudentDashboard extends javax.swing.JFrame {
         jPanel1 = new javax.swing.JPanel();
         jPanel5 = new javax.swing.JPanel();
         jLabel5 = new javax.swing.JLabel();
+        jLabel6 = new javax.swing.JLabel();
+        jLabel7 = new javax.swing.JLabel();
+        jLabel8 = new javax.swing.JLabel();
+        jLabel9 = new javax.swing.JLabel();
+        jLabel10 = new javax.swing.JLabel();
+        jLabel11 = new javax.swing.JLabel();
+        jLabel12 = new javax.swing.JLabel();
+        jTextField1 = new javax.swing.JTextField();
+        jTextField2 = new javax.swing.JTextField();
+        jTextField3 = new javax.swing.JTextField();
+        jTextField4 = new javax.swing.JTextField();
+        jTextField5 = new javax.swing.JTextField();
+        jTextField6 = new javax.swing.JTextField();
         jPanel4 = new javax.swing.JPanel();
         jLabel2 = new javax.swing.JLabel();
+        jLabel24 = new javax.swing.JLabel();
+        jLabel25 = new javax.swing.JLabel();
+        jLabel26 = new javax.swing.JLabel();
+        jLabel27 = new javax.swing.JLabel();
+        jTextField13 = new javax.swing.JTextField();
+        jTextField14 = new javax.swing.JTextField();
+        jTextField15 = new javax.swing.JTextField();
+        jTextField16 = new javax.swing.JTextField();
+        jButton5 = new javax.swing.JButton();
         jPanel3 = new javax.swing.JPanel();
         jLabel1 = new javax.swing.JLabel();
+        jLabel13 = new javax.swing.JLabel();
+        jLabel14 = new javax.swing.JLabel();
+        jLabel15 = new javax.swing.JLabel();
+        jLabel16 = new javax.swing.JLabel();
+        jLabel17 = new javax.swing.JLabel();
+        jLabel18 = new javax.swing.JLabel();
+        jTextField7 = new javax.swing.JTextField();
+        jTextField8 = new javax.swing.JTextField();
+        jTextField9 = new javax.swing.JTextField();
+        jTextField10 = new javax.swing.JTextField();
+        jTextField11 = new javax.swing.JTextField();
+        jTextField12 = new javax.swing.JTextField();
+        jLabel19 = new javax.swing.JLabel();
+        jLabel20 = new javax.swing.JLabel();
+        jLabel21 = new javax.swing.JLabel();
+        jLabel22 = new javax.swing.JLabel();
+        jLabel23 = new javax.swing.JLabel();
+        jSeparator1 = new javax.swing.JSeparator();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -447,21 +417,104 @@ public class StudentDashboard extends javax.swing.JFrame {
         jLabel5.setFont(new java.awt.Font("Segoe UI Black", 1, 14)); // NOI18N
         jLabel5.setText("STUDENT OVERVIEW");
 
+        jLabel6.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel6.setText("Student ID :");
+
+        jLabel7.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel7.setText("Full Name :");
+
+        jLabel8.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel8.setText("Contact Number:");
+
+        jLabel9.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel9.setText("Address :");
+
+        jLabel10.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel10.setText("Room Number :");
+
+        jLabel11.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel11.setText("Room Fee :");
+
+        jLabel12.setFont(new java.awt.Font("Segoe UI", 3, 18)); // NOI18N
+        jLabel12.setText("WELCOME DEAR STUDENT !!!");
+
+        jTextField1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField1ActionPerformed(evt);
+            }
+        });
+
         javax.swing.GroupLayout jPanel5Layout = new javax.swing.GroupLayout(jPanel5);
         jPanel5.setLayout(jPanel5Layout);
         jPanel5Layout.setHorizontalGroup(
             jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel5Layout.createSequentialGroup()
-                .addGap(178, 178, 178)
-                .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 159, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(262, Short.MAX_VALUE))
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addGap(178, 178, 178)
+                        .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 159, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addGap(23, 23, 23)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                            .addComponent(jLabel11, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(jLabel10, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(jLabel9, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(jLabel7, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(jLabel6, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(jLabel8, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, 106, Short.MAX_VALUE))
+                        .addGap(89, 89, 89)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jTextField2)
+                            .addComponent(jTextField3)
+                            .addComponent(jTextField4)
+                            .addComponent(jTextField5)
+                            .addComponent(jTextField6, javax.swing.GroupLayout.DEFAULT_SIZE, 172, Short.MAX_VALUE)
+                            .addComponent(jTextField1))))
+                .addGap(209, 209, 209))
+            .addGroup(jPanel5Layout.createSequentialGroup()
+                .addGap(164, 164, 164)
+                .addComponent(jLabel12, javax.swing.GroupLayout.PREFERRED_SIZE, 273, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         jPanel5Layout.setVerticalGroup(
             jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel5Layout.createSequentialGroup()
-                .addGap(16, 16, 16)
-                .addComponent(jLabel5)
-                .addContainerGap(494, Short.MAX_VALUE))
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addGroup(jPanel5Layout.createSequentialGroup()
+                                .addGap(16, 16, 16)
+                                .addComponent(jLabel5)
+                                .addGap(18, 18, 18)
+                                .addComponent(jLabel12)
+                                .addGap(53, 53, 53)
+                                .addComponent(jLabel6))
+                            .addGroup(jPanel5Layout.createSequentialGroup()
+                                .addGap(108, 108, 108)
+                                .addComponent(jTextField1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addGap(18, 18, 18)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                            .addComponent(jLabel7)
+                            .addComponent(jTextField2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(18, 18, 18)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                            .addComponent(jLabel8)
+                            .addComponent(jTextField3, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(22, 22, 22)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                            .addComponent(jLabel9)
+                            .addComponent(jTextField4, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(18, 18, 18)
+                        .addComponent(jLabel10))
+                    .addComponent(jTextField5, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addGap(29, 29, 29)
+                        .addComponent(jLabel11))
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                        .addComponent(jTextField6, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addContainerGap(189, Short.MAX_VALUE))
         );
 
         jPanel1.add(jPanel5, "card4");
@@ -471,13 +524,65 @@ public class StudentDashboard extends javax.swing.JFrame {
         jLabel2.setFont(new java.awt.Font("Segoe UI Black", 1, 14)); // NOI18N
         jLabel2.setText("FEE PAYMENT HISTORY");
 
+        jLabel24.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel24.setText("Student ID:");
+
+        jLabel25.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel25.setText("Full Name:");
+
+        jLabel26.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel26.setText("Room Number:");
+
+        jLabel27.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel27.setText("Amount due:");
+
+        jTextField15.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField15ActionPerformed(evt);
+            }
+        });
+
+        jTextField16.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField16ActionPerformed(evt);
+            }
+        });
+
+        jButton5.setBackground(new java.awt.Color(0, 51, 51));
+        jButton5.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jButton5.setForeground(new java.awt.Color(255, 255, 255));
+        jButton5.setText("PAY AMOUNT");
+        jButton5.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton5ActionPerformed(evt);
+            }
+        });
+
         javax.swing.GroupLayout jPanel4Layout = new javax.swing.GroupLayout(jPanel4);
         jPanel4.setLayout(jPanel4Layout);
         jPanel4Layout.setHorizontalGroup(
             jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel4Layout.createSequentialGroup()
-                .addGap(188, 188, 188)
-                .addComponent(jLabel2, javax.swing.GroupLayout.PREFERRED_SIZE, 193, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(jPanel4Layout.createSequentialGroup()
+                        .addGap(188, 188, 188)
+                        .addComponent(jLabel2, javax.swing.GroupLayout.PREFERRED_SIZE, 193, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jPanel4Layout.createSequentialGroup()
+                        .addGap(21, 21, 21)
+                        .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                            .addComponent(jLabel24, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(jLabel25, javax.swing.GroupLayout.PREFERRED_SIZE, 82, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jLabel26, javax.swing.GroupLayout.DEFAULT_SIZE, 94, Short.MAX_VALUE)
+                            .addComponent(jLabel27, javax.swing.GroupLayout.PREFERRED_SIZE, 85, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(58, 58, 58)
+                        .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                            .addComponent(jTextField13)
+                            .addComponent(jTextField14)
+                            .addComponent(jTextField15)
+                            .addComponent(jTextField16, javax.swing.GroupLayout.DEFAULT_SIZE, 171, Short.MAX_VALUE)))
+                    .addGroup(jPanel4Layout.createSequentialGroup()
+                        .addGap(193, 193, 193)
+                        .addComponent(jButton5)))
                 .addContainerGap(218, Short.MAX_VALUE))
         );
         jPanel4Layout.setVerticalGroup(
@@ -485,7 +590,25 @@ public class StudentDashboard extends javax.swing.JFrame {
             .addGroup(jPanel4Layout.createSequentialGroup()
                 .addContainerGap()
                 .addComponent(jLabel2, javax.swing.GroupLayout.PREFERRED_SIZE, 36, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(488, Short.MAX_VALUE))
+                .addGap(41, 41, 41)
+                .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel24)
+                    .addComponent(jTextField13, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel25)
+                    .addComponent(jTextField14, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(18, 18, 18)
+                .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel26)
+                    .addComponent(jTextField15, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel27)
+                    .addComponent(jTextField16, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(jButton5)
+                .addContainerGap(288, Short.MAX_VALUE))
         );
 
         jPanel1.add(jPanel4, "card3");
@@ -495,6 +618,59 @@ public class StudentDashboard extends javax.swing.JFrame {
         jLabel1.setFont(new java.awt.Font("Segoe UI Black", 1, 14)); // NOI18N
         jLabel1.setText("HOSTEL INFORMATION");
 
+        jLabel13.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel13.setText("TOTAL ROOMS");
+
+        jLabel14.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel14.setText("AVAILABLE ROOMS");
+
+        jLabel15.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel15.setText("OCCUPIED ROOMS");
+
+        jLabel16.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel16.setText("UNDER MAINTENANCE");
+
+        jLabel17.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel17.setText("TOTAL REVENUE");
+
+        jLabel18.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel18.setText("YOUR ROOM ");
+
+        jTextField7.setBackground(new java.awt.Color(204, 204, 255));
+
+        jTextField8.setBackground(new java.awt.Color(204, 255, 204));
+
+        jTextField9.setBackground(new java.awt.Color(255, 255, 204));
+
+        jTextField10.setBackground(new java.awt.Color(255, 255, 204));
+
+        jTextField11.setBackground(new java.awt.Color(204, 204, 255));
+        jTextField11.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField11ActionPerformed(evt);
+            }
+        });
+
+        jTextField12.setBackground(new java.awt.Color(204, 255, 255));
+
+        jLabel19.setFont(new java.awt.Font("Segoe UI Black", 1, 18)); // NOI18N
+        jLabel19.setText("OUR SERVICES");
+
+        jLabel20.setFont(new java.awt.Font("Segoe UI", 3, 12)); // NOI18N
+        jLabel20.setText("High Speed WiFi");
+
+        jLabel21.setFont(new java.awt.Font("Segoe UI", 3, 12)); // NOI18N
+        jLabel21.setText("Nutritious Meal");
+
+        jLabel22.setFont(new java.awt.Font("Segoe UI", 3, 12)); // NOI18N
+        jLabel22.setText("24/7 Security");
+
+        jLabel23.setFont(new java.awt.Font("Segoe UI", 3, 12)); // NOI18N
+        jLabel23.setText("Laundary Services");
+
+        jSeparator1.setBackground(new java.awt.Color(0, 0, 0));
+        jSeparator1.setForeground(new java.awt.Color(0, 0, 0));
+
         javax.swing.GroupLayout jPanel3Layout = new javax.swing.GroupLayout(jPanel3);
         jPanel3.setLayout(jPanel3Layout);
         jPanel3Layout.setHorizontalGroup(
@@ -503,13 +679,87 @@ public class StudentDashboard extends javax.swing.JFrame {
                 .addContainerGap(235, Short.MAX_VALUE)
                 .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 182, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(182, 182, 182))
+            .addGroup(jPanel3Layout.createSequentialGroup()
+                .addGap(32, 32, 32)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                    .addComponent(jLabel20, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(jLabel13, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(jTextField7)
+                    .addComponent(jTextField10, javax.swing.GroupLayout.PREFERRED_SIZE, 125, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel16, javax.swing.GroupLayout.PREFERRED_SIZE, 135, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(jPanel3Layout.createSequentialGroup()
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(jLabel21, javax.swing.GroupLayout.PREFERRED_SIZE, 109, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(26, 26, 26)
+                        .addComponent(jLabel22, javax.swing.GroupLayout.PREFERRED_SIZE, 90, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(36, 36, 36)
+                        .addComponent(jLabel23, javax.swing.GroupLayout.PREFERRED_SIZE, 105, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jPanel3Layout.createSequentialGroup()
+                        .addGap(21, 21, 21)
+                        .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                            .addComponent(jLabel19, javax.swing.GroupLayout.PREFERRED_SIZE, 157, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                                .addComponent(jLabel14, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                .addComponent(jTextField8)
+                                .addComponent(jTextField11)
+                                .addComponent(jLabel17, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                        .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addGroup(jPanel3Layout.createSequentialGroup()
+                                .addGap(93, 93, 93)
+                                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                                    .addComponent(jLabel15, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                    .addComponent(jTextField9)
+                                    .addGroup(jPanel3Layout.createSequentialGroup()
+                                        .addGap(11, 11, 11)
+                                        .addComponent(jLabel18, javax.swing.GroupLayout.PREFERRED_SIZE, 78, javax.swing.GroupLayout.PREFERRED_SIZE))))
+                            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel3Layout.createSequentialGroup()
+                                .addGap(94, 94, 94)
+                                .addComponent(jTextField12, javax.swing.GroupLayout.PREFERRED_SIZE, 98, javax.swing.GroupLayout.PREFERRED_SIZE)))))
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+            .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addComponent(jSeparator1, javax.swing.GroupLayout.DEFAULT_SIZE, 599, Short.MAX_VALUE))
         );
         jPanel3Layout.setVerticalGroup(
             jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel3Layout.createSequentialGroup()
                 .addContainerGap()
                 .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 43, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(481, Short.MAX_VALUE))
+                .addGap(28, 28, 28)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel13)
+                    .addComponent(jLabel14)
+                    .addComponent(jLabel15))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jTextField7, javax.swing.GroupLayout.DEFAULT_SIZE, 42, Short.MAX_VALUE)
+                    .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                        .addComponent(jTextField8, javax.swing.GroupLayout.DEFAULT_SIZE, 42, Short.MAX_VALUE)
+                        .addComponent(jTextField9)))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 24, Short.MAX_VALUE)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel18)
+                    .addComponent(jLabel17)
+                    .addComponent(jLabel16))
+                .addGap(18, 18, 18)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jTextField10, javax.swing.GroupLayout.DEFAULT_SIZE, 47, Short.MAX_VALUE)
+                    .addComponent(jTextField11)
+                    .addComponent(jTextField12))
+                .addGap(55, 55, 55)
+                .addComponent(jLabel19)
+                .addGap(40, 40, 40)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel20)
+                    .addComponent(jLabel21)
+                    .addComponent(jLabel22)
+                    .addComponent(jLabel23))
+                .addGap(152, 152, 152))
+            .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel3Layout.createSequentialGroup()
+                    .addContainerGap(265, Short.MAX_VALUE)
+                    .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, 10, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addContainerGap(265, Short.MAX_VALUE)))
         );
 
         jPanel1.add(jPanel3, "card2");
@@ -533,50 +783,81 @@ public class StudentDashboard extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
-         jPanel1.removeAll();
-        jPanel1.add(jPanel3);
-        jPanel1.repaint();
-        jPanel1.revalidate();
-        loadHostelInfo();
+        showHostelInfoPanel();
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
-        jPanel1.removeAll();
-        jPanel1.add(jPanel4);
-        jPanel1.repaint();
-        jPanel1.revalidate();
-        loadFeeInfo();
+     showFeePaymentPanel();
+    loadFeeHistory();
+
+
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
-       int confirm = JOptionPane.showConfirmDialog(this,
-            "Are you sure you want to logout?",
-            "Confirm Logout",
-            JOptionPane.YES_NO_OPTION);
-        
-        if (confirm == JOptionPane.YES_OPTION) {
-            dispose();
-            JOptionPane.showMessageDialog(null, 
-                "Logged out successfully!",
-                "Logout",
-                JOptionPane.INFORMATION_MESSAGE);
-        }
+        logout();
     }//GEN-LAST:event_jButton3ActionPerformed
 
     private void jButton4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton4ActionPerformed
-        jPanel1.removeAll();
-        jPanel1.add(jPanel5);
-        jPanel1.repaint();
-        jPanel1.revalidate();
-        loadStudentInfo();       // TODO add your handling code here:
+        showHomePanel();
     }//GEN-LAST:event_jButton4ActionPerformed
+
+    private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField1ActionPerformed
+
+    private void jTextField11ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField11ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField11ActionPerformed
+
+    private void jTextField15ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField15ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField15ActionPerformed
+
+    private void jTextField16ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField16ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField16ActionPerformed
+
+    private void jButton5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton5ActionPerformed
+                                       
+    FeeRecord fee = controller.getFeeRecord(studentId);
+
+    if (fee == null) {
+        JOptionPane.showMessageDialog(this, "No fee record found!");
+        return;
+    }
+
+    if (fee.getStatus().equalsIgnoreCase("Paid")) {
+        JOptionPane.showMessageDialog(this, "Fee already paid!");
+        return;
+    }
+
+    int confirm = JOptionPane.showConfirmDialog(
+        this,
+        "Pay Rs. " + fee.getAmount() + " ?",
+        "Confirm Payment",
+        JOptionPane.YES_NO_OPTION
+    );
+
+    if (confirm == JOptionPane.YES_OPTION) {
+        boolean success = controller.recordPayment(studentId);
+
+        if (success) {
+            JOptionPane.showMessageDialog(this, "Payment Successful!");
+            loadFeeHistory();
+            loadStudentDetails();   // refresh home panel
+        } else {
+            JOptionPane.showMessageDialog(this, "Payment failed!");
+        }
+    }
+
+    }//GEN-LAST:event_jButton5ActionPerformed
 
     /**
      * @param args the command line arguments
      */
     public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
         try {
+            // Set Nimbus look and feel
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
                     javax.swing.UIManager.setLookAndFeel(info.getClassName());
@@ -584,41 +865,80 @@ public class StudentDashboard extends javax.swing.JFrame {
                 }
             }
         } catch (Exception ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
+            ex.printStackTrace();
         }
 
-        /* Create and display the form */
         java.awt.EventQueue.invokeLater(() -> {
-            // For testing only - in real use, pass actual data
-            List<Room> testRooms = new ArrayList<>();
-            testRooms.add(new Room("101", "Single Room", "A", 18000));
-            testRooms.add(new Room("102", "Double Room", "A", 15000));
+            // Create test controller with sample data
+            Controller testController = new Controller();
             
-            List<Student> testStudents = new ArrayList<>();
-            testStudents.add(new Student("1001", "Test Student", "9800000000", "Test Address", "101"));
+            // Add sample data
+            testController.addRoom("101", "Single Room", "A", 18000);
+            testController.addStudent("1001", "Bikash Raj", "9802497438", "Kathmandu", "101");
             
-            FeeManager testFeeManager = new FeeManager();
-            testFeeManager.addFeeRecord(new FeeRecord("1001", "Test Student", "101", 18000, "Pending"));
+            // Add fee record
+            testController.getFeeManager().addFeeRecord(
+                new model.FeeRecord("1001", "Bikash Raj", "101", 18000, "Pending"));
             
-            new StudentDashboard("1001", testRooms, testFeeManager, testStudents).setVisible(true);
+            // Show the dashboard
+            new StudentDashboard("1001", testController).setVisible(true);
         });
     }
-
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
     private javax.swing.JButton jButton2;
     private javax.swing.JButton jButton3;
     private javax.swing.JButton jButton4;
+    private javax.swing.JButton jButton5;
     private javax.swing.JLabel jLabel1;
+    private javax.swing.JLabel jLabel10;
+    private javax.swing.JLabel jLabel11;
+    private javax.swing.JLabel jLabel12;
+    private javax.swing.JLabel jLabel13;
+    private javax.swing.JLabel jLabel14;
+    private javax.swing.JLabel jLabel15;
+    private javax.swing.JLabel jLabel16;
+    private javax.swing.JLabel jLabel17;
+    private javax.swing.JLabel jLabel18;
+    private javax.swing.JLabel jLabel19;
     private javax.swing.JLabel jLabel2;
+    private javax.swing.JLabel jLabel20;
+    private javax.swing.JLabel jLabel21;
+    private javax.swing.JLabel jLabel22;
+    private javax.swing.JLabel jLabel23;
+    private javax.swing.JLabel jLabel24;
+    private javax.swing.JLabel jLabel25;
+    private javax.swing.JLabel jLabel26;
+    private javax.swing.JLabel jLabel27;
     private javax.swing.JLabel jLabel3;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
+    private javax.swing.JLabel jLabel6;
+    private javax.swing.JLabel jLabel7;
+    private javax.swing.JLabel jLabel8;
+    private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel3;
     private javax.swing.JPanel jPanel4;
     private javax.swing.JPanel jPanel5;
+    private javax.swing.JSeparator jSeparator1;
+    private javax.swing.JTextField jTextField1;
+    private javax.swing.JTextField jTextField10;
+    private javax.swing.JTextField jTextField11;
+    private javax.swing.JTextField jTextField12;
+    private javax.swing.JTextField jTextField13;
+    private javax.swing.JTextField jTextField14;
+    private javax.swing.JTextField jTextField15;
+    private javax.swing.JTextField jTextField16;
+    private javax.swing.JTextField jTextField2;
+    private javax.swing.JTextField jTextField3;
+    private javax.swing.JTextField jTextField4;
+    private javax.swing.JTextField jTextField5;
+    private javax.swing.JTextField jTextField6;
+    private javax.swing.JTextField jTextField7;
+    private javax.swing.JTextField jTextField8;
+    private javax.swing.JTextField jTextField9;
     // End of variables declaration//GEN-END:variables
 
 }

@@ -2,8 +2,10 @@ package view;
 
 import controller.Controller;
 import model.Student;
+import model.Room;
+import model.FeeRecord;
 import javax.swing.*;
-import java.awt.*;
+import java.util.List;
 import java.util.logging.Logger;
 
 /**
@@ -24,7 +26,7 @@ public class StudentDetailsForm extends javax.swing.JFrame {
     public StudentDetailsForm(AdminDashboard parent) {
         initComponents();
         this.parentDashboard = parent;
-        this.controller = new Controller();
+        this.controller = parent != null ? parent.getController() : new Controller();
         
         setupForm(false);
         setLocationRelativeTo(parent);
@@ -99,29 +101,18 @@ public class StudentDetailsForm extends javax.swing.JFrame {
             
             if (isEditing) {
                 // Update existing student
-                if (parentDashboard != null) {
-                    // Find and update student in parent's list
-                    boolean updated = false;
-                    java.util.List<Student> students = parentDashboard.getStudents();
-                    for (Student student : students) {
-                        if (student.getStudentId().equals(originalStudentId)) {
-                            student.setName(name);
-                            student.setContact(contact);
-                            student.setAddress(address);
-                            student.setRoomNumber(roomNumber);
-                            updated = true;
-                            break;
-                        }
-                    }
-                    
-                    if (updated) {
-                        // Update controller
-                        controller.updateStudent(originalStudentId, name, contact, address, roomNumber);
+                if (controller != null) {
+                    if (controller.updateStudent(originalStudentId, name, contact, address, roomNumber)) {
                         
                         // Update fee record if room changed
-                        model.FeeRecord fee = parentDashboard.getFeeManager().getFeeRecord(originalStudentId);
-                        if (fee != null) {
+                        FeeRecord fee = controller.getFeeRecord(originalStudentId);
+                        if (fee != null && !fee.getRoomId().equals(roomNumber)) {
                             fee.setRoomId(roomNumber);
+                            // Update fee amount if room fee is different
+                            Room room = controller.getRoom(roomNumber);
+                            if (room != null) {
+                                fee.setAmount(room.getFees());
+                            }
                         }
                         
                         JOptionPane.showMessageDialog(this,
@@ -131,30 +122,25 @@ public class StudentDetailsForm extends javax.swing.JFrame {
                             "Success",
                             JOptionPane.INFORMATION_MESSAGE);
                         
-                        // Refresh parent dashboard
-                        parentDashboard.refreshStudentTable();
-                        parentDashboard.refreshFeeTable();
+                        // Refresh parent dashboard if available
+                        if (parentDashboard != null) {
+                            parentDashboard.refreshStudentTable();
+                            parentDashboard.refreshFeeTable();
+                        }
                         dispose();
                     } else {
                         JOptionPane.showMessageDialog(this,
-                            "Failed to update student! Student not found.",
+                            "Failed to update student!",
                             "Error",
                             JOptionPane.ERROR_MESSAGE);
                     }
                 }
             } else {
                 // Add new student
-                if (parentDashboard != null) {
+                if (controller != null) {
                     // Check for duplicate ID
-                    boolean duplicate = false;
-                    for (Student student : parentDashboard.getStudents()) {
-                        if (student.getStudentId().equals(studentId)) {
-                            duplicate = true;
-                            break;
-                        }
-                    }
-                    
-                    if (duplicate) {
+                    Student existingStudent = controller.getStudentById(studentId);
+                    if (existingStudent != null) {
                         JOptionPane.showMessageDialog(this,
                             "Student ID already exists!",
                             "Duplicate ID",
@@ -162,45 +148,66 @@ public class StudentDetailsForm extends javax.swing.JFrame {
                         return;
                     }
                     
-                    // Create new student
-                    Student newStudent = new Student(studentId, name, contact, address, roomNumber);
+                    // Check if room exists
+                    Room room = controller.getRoom(roomNumber);
+                    if (room == null) {
+                        JOptionPane.showMessageDialog(this,
+                            "Room " + roomNumber + " does not exist!",
+                            "Invalid Room",
+                            JOptionPane.ERROR_MESSAGE);
+                        return;
+                    }
                     
-                    // Add to parent's list
-                    parentDashboard.getStudents().add(newStudent);
-                    
-                    // Add to controller
-                    controller.addStudent(studentId, name, contact, address, roomNumber);
-                    
-                    // Add fee record
-                    double roomFee = 15000.0; // Default fee, you can get from room list
-                    java.util.List<model.Room> rooms = parentDashboard.getRooms();
-                    for (model.Room room : rooms) {
-                        if (room.getRoomNumber().equals(roomNumber)) {
-                            roomFee = room.getFees();
-                            break;
+                    // Check if room is available
+                    if (room.isOccupied()) {
+                        int confirm = JOptionPane.showConfirmDialog(this,
+                            "Room " + roomNumber + " is already occupied!\n" +
+                            "Do you still want to assign this student?",
+                            "Room Occupied",
+                            JOptionPane.YES_NO_OPTION);
+                        
+                        if (confirm != JOptionPane.YES_OPTION) {
+                            return;
                         }
                     }
                     
-                    model.FeeRecord feeRecord = new model.FeeRecord(studentId, name, roomNumber, roomFee, "Pending");
-                    parentDashboard.getFeeManager().addFeeRecord(feeRecord);
-                    
-                    JOptionPane.showMessageDialog(this,
-                        "Student added successfully!\n" +
-                        "ID: " + studentId + "\n" +
-                        "Name: " + name + "\n" +
-                        "Room: " + roomNumber,
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
-                    
-                    clearForm();
-                    
-                    // Refresh parent dashboard
-                    parentDashboard.refreshStudentTable();
-                    parentDashboard.refreshFeeTable();
-                    parentDashboard.updateHomeStatistics();
+                    // Add student to controller
+                    if (controller.addStudent(studentId, name, contact, address, roomNumber)) {
+                        // Update room status
+                        room.occupyRoom(studentId, name);
+                        
+                        // Create fee record
+                        double roomFee = room.getFees();
+                        controller.getFeeManager().addFeeRecord(
+                            new FeeRecord(studentId, name, roomNumber, roomFee, "Pending")
+                        );
+                        
+                        JOptionPane.showMessageDialog(this,
+                            "Student added successfully!\n" +
+                            "ID: " + studentId + "\n" +
+                            "Name: " + name + "\n" +
+                            "Room: " + roomNumber,
+                            "Success",
+                            JOptionPane.INFORMATION_MESSAGE);
+                        
+                        clearForm();
+                        
+                        // Refresh parent dashboard if available
+                        if (parentDashboard != null) {
+                            parentDashboard.refreshStudentTable();
+                            parentDashboard.refreshRoomTable();
+                            parentDashboard.refreshFeeTable();
+                            parentDashboard.updateHomeStatistics();
+                        }
+                    } else {
+                        JOptionPane.showMessageDialog(this,
+                            "Failed to add student!",
+                            "Error",
+                            JOptionPane.ERROR_MESSAGE);
+                    }
                 } else {
                     JOptionPane.showMessageDialog(this,
-                        "Cannot add student. Parent dashboard not available!",
+                        "Cannot add student. Controller not available!",
                         "Error",
                         JOptionPane.ERROR_MESSAGE);
                 }
@@ -224,13 +231,20 @@ public class StudentDetailsForm extends javax.swing.JFrame {
         jTextField1.requestFocus();
         setupForm(false);
     }
+    
+    // Helper method to refresh the form
+    public void refreshData() {
+        if (parentDashboard != null) {
+            controller = parentDashboard.getController();
+        }
+    }
 
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
      * regenerated by the Form Editor.
      */
- 
+   
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -362,8 +376,7 @@ public class StudentDetailsForm extends javax.swing.JFrame {
     private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
         jTextField2.requestFocus();        // TODO add your handling code here:
     }//GEN-LAST:event_jTextField1ActionPerformed
-
-     /**
+ /**
      * @param args the command line arguments
      */
     public static void main(String args[]) {
@@ -385,6 +398,7 @@ public class StudentDetailsForm extends javax.swing.JFrame {
             new StudentDetailsForm(null).setVisible(true);
         });
     }
+    
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
     private javax.swing.JLabel jLabel1;

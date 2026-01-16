@@ -1,462 +1,558 @@
 package view;
 
 import controller.Controller;
-import model.BubbleSort;
-import model.Student;
-import model.Room;
-import model.FeeRecord;
-import model.FeeManager;
-import java.util.List; 
-import java.util.ArrayList;
+import model.*;
+import javax.swing.*;
+import javax.swing.table.*;
+import java.awt.*;
+import java.util.List;
+import java.util.Stack;
 import java.util.LinkedList;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.Collections;
-import java.util.Comparator;
-import javax.swing.JOptionPane;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.SwingConstants;
-import javax.swing.table.DefaultTableModel;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.CardLayout;
-import java.awt.Component;
-import java.awt.event.ActionEvent;
-import javax.swing.JTextField;
 
 public class AdminDashboard extends javax.swing.JFrame {
-    // LinkedList for student storage
-    LinkedList<Student> studentList = new LinkedList<>();
+    private Controller controller;
+    private Stack<Student> deletedStudentsStack;
+    private LinkedList<PaymentRequest> paymentQueue;
+    private LinkedList<Student> studentUpdateQueue;
+    private LinkedList<Room> roomUpdateQueue;
     
-    // ArrayList for room management
-    ArrayList<Room> roomList = new ArrayList<>();
-    
-    // HashMap for quick student lookup by ID
-    HashMap<String, Student> studentMap = new HashMap<>();
-    
-    // Stack for undo delete operations (LIFO)
-    private final Deque<Student> undoStack = new ArrayDeque<>(10);
-    
-    // Queue for student registration requests (FIFO)
-    private final ArrayDeque<Student> registrationQueue = new ArrayDeque<>(20);
-    
-    // Deque for priority students (can add/remove from both ends)
-    private final ArrayDeque<Student> priorityDeque = new ArrayDeque<>(10);
-    
-    // Fee Manager
-    private final FeeManager feeManager = new FeeManager();
-    
-    // Status label
-    private JLabel statusLabel;
-    
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(AdminDashboard.class.getName());
-    private final Controller controller;
-
-    /**
-     * Creates new form AdminDashboard
-     */
     public AdminDashboard() {
-        initComponents();
-        controller = new Controller();
+        try {
+            initComponents();
+            controller = new Controller();
+            deletedStudentsStack = new Stack<>();
+            paymentQueue = new LinkedList<>();
+            studentUpdateQueue = new LinkedList<>();
+            roomUpdateQueue = new LinkedList<>();
+            initializeData();
+            setupActionListeners();
+            showHomePanel();
+            jButton10.setEnabled(false);
+            jLabel30.setText("Recent Room Updates");
+            jLabel31.setText("Recent Student Updates");
+            System.out.println("AdminDashboard initialized successfully");
+        } catch (Exception e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(null, 
+                "Error initializing Admin Dashboard: " + e.getMessage(), 
+                "Initialization Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void initializeData() {
+        System.out.println("Initializing sample data...");
+        try {
+            // Add sample rooms
+            if (controller != null) {
+                controller.addRoom("101", "Single Room", "A", 18000);
+                controller.addRoom("102", "Double Room", "A", 15000);
+                controller.addRoom("103", "Triple Room", "A", 12000);
+                controller.addRoom("104", "Single Room", "B", 18000);
+                controller.addRoom("105", "Double Room", "B", 15000);
+                
+                // Add sample students
+                controller.addStudent("1001", "Bikash Raj", "9802497438", "Kathmandu", "101");
+                controller.addStudent("1002", "Chris Bian", "9845116181", "Gorkha", "102");
+                controller.addStudent("1003", "John Doe", "9876543210", "Pokhara", "103");
+                controller.addStudent("1004", "Jane Smith", "9812345678", "Lalitpur", "104");
+                controller.addStudent("1005", "Robert Johnson", "9823456789", "Bhaktapur", "105");
+                
+                // Initialize fee records
+                if (controller.getFeeManager() != null) {
+                    controller.getFeeManager().addFeeRecord(new FeeRecord("1001", "Bikash Raj", "101", 18000, "Paid"));
+                    controller.getFeeManager().addFeeRecord(new FeeRecord("1002", "Chris Bian", "102", 15000, "Pending"));
+                    controller.getFeeManager().addFeeRecord(new FeeRecord("1003", "John Doe", "103", 12000, "Pending"));
+                }
+                System.out.println("Sample data initialized successfully");
+            } else {
+                System.err.println("Controller is null during initialization");
+            }
+        } catch (Exception e) {
+            System.err.println("Error initializing data: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+    
+    // ====================== ACTION LISTENER SETUP ======================
+    
+    private void setupActionListeners() {
+        System.out.println("Setting up action listeners...");
         
-        // Create status panel
-        createStatusPanel();
+        // Use ActionListener classes for better organization
+        setupNavigationListeners();
+        setupStudentListeners();
+        setupRoomListeners();
+        setupFeeListeners();
         
-        // Add action listeners
-        setupActionListeners();
+        System.out.println("Action listeners setup complete");
+    }
+    
+    private void setupNavigationListeners() {
+        jButton11.addActionListener(new NavigationAction("HOME", this::showHomePanel));
+        jButton1.addActionListener(new NavigationAction("STUDENT", this::showStudentManagementPanel));
+        jButton2.addActionListener(new NavigationAction("ROOM", this::showRoomManagementPanel));
+        jButton12.addActionListener(new NavigationAction("FEE", this::showFeeManagementPanel));
+        jButton3.addActionListener(new NavigationAction("LOGOUT", this::logout));
+    }
+    
+    private void setupStudentListeners() {
+        jButton4.addActionListener(new StudentAction("ADD", this::addStudentActionPerformed));
+        jButton5.addActionListener(new StudentAction("UPDATE", this::updateStudentActionPerformed));
+        jButton7.addActionListener(new StudentAction("DELETE", this::deleteStudentActionPerformed));
+        jButton6.addActionListener(new StudentAction("SEARCH", this::searchStudent));
+        jButton8.addActionListener(new StudentAction("SORT_ID", this::sortByStudentId));
+        jButton9.addActionListener(new StudentAction("SORT_ROOM", this::sortByRoomNumber));
+        jButton10.addActionListener(new StudentAction("UNDO", this::undoButtonActionPerformed));
+    }
+    
+    private void setupRoomListeners() {
+        jButton19.addActionListener(new RoomAction("ADD_ROOM", this::addRoomActionPerformed));
+        jButton20.addActionListener(new RoomAction("UPDATE_ROOM", this::updateRoomActionPerformed)); 
+        jButton21.addActionListener(new RoomAction("REMOVE_ROOM", this::removeRoomActionPerformed));
+        jButton13.addActionListener(new RoomAction("ALLOCATE", this::allocateRoomActionPerformed));
+        jButton14.addActionListener(new RoomAction("MAINTENANCE", this::markMaintenanceActionPerformed));
+        jButton15.addActionListener(new RoomAction("SEARCH_ROOM", this::searchRoomActionPerformed));
+        jButton17.addActionListener(new RoomAction("SORT_ID", this::sortRoomsById));
+        jButton18.addActionListener(new RoomAction("SORT_TYPE", this::sortRoomsByType));
+    }
+    
+    private void setupFeeListeners() {
+        jButton22.addActionListener(new FeeAction("RECORD_PAYMENT", this::recordPaymentActionPerformed));
+        jButton23.addActionListener(new FeeAction("TOTAL_PAID", this::showTotalPaidAmount));
+        jButton24.addActionListener(new FeeAction("PENDING", this::showPendingAmount));
+        jButton25.addActionListener(new FeeAction("SEARCH_FEE", this::searchFeeActionPerformed));
+        jButton27.addActionListener(new FeeAction("SORT_ROOM", this::sortFeesByRoomId));
+        jButton28.addActionListener(new FeeAction("SORT_STATUS", this::sortFeesByStatus));
+        jButton26.addActionListener(new FeeAction("PROCESS_QUEUE", this::processQueueButtonActionPerformed));
+    }
+    
+    // ====================== ACTION LISTENER CLASSES ======================
+    
+    // Abstract base action listener class
+    private abstract class LoggedActionListener implements java.awt.event.ActionListener {
+        protected final String actionName;
         
-        // Add initial data
-        prepareInitialData();
+        public LoggedActionListener(String actionName) {
+            this.actionName = actionName;
+        }
         
-        // Refresh tables
+        @Override
+        public void actionPerformed(java.awt.event.ActionEvent e) {
+            System.out.println("Action performed: " + actionName);
+            try {
+                performAction(e);
+            } catch (Exception ex) {
+                System.err.println("Error in action " + actionName + ": " + ex.getMessage());
+                ex.printStackTrace();
+                showError("Error performing action: " + ex.getMessage());
+            }
+        }
+        
+        protected abstract void performAction(java.awt.event.ActionEvent e);
+    }
+    
+    private class NavigationAction extends LoggedActionListener {
+        private final Runnable action;
+        
+        public NavigationAction(String name, Runnable action) {
+            super("NAV_" + name);
+            this.action = action;
+        }
+        
+        @Override
+        protected void performAction(java.awt.event.ActionEvent e) {
+            action.run();
+        }
+    }
+    
+    private class StudentAction extends LoggedActionListener {
+        private final Runnable action;
+        
+        public StudentAction(String name, Runnable action) {
+            super("STUDENT_" + name);
+            this.action = action;
+        }
+        
+        @Override
+        protected void performAction(java.awt.event.ActionEvent e) {
+            action.run();
+        }
+    }
+    
+    private class RoomAction extends LoggedActionListener {
+        private final Runnable action;
+        
+        public RoomAction(String name, Runnable action) {
+            super("ROOM_" + name);
+            this.action = action;
+        }
+        
+        @Override
+        protected void performAction(java.awt.event.ActionEvent e) {
+            action.run();
+        }
+    }
+    
+    private class FeeAction extends LoggedActionListener {
+        private final Runnable action;
+        
+        public FeeAction(String name, Runnable action) {
+            super("FEE_" + name);
+            this.action = action;
+        }
+        
+        @Override
+        protected void performAction(java.awt.event.ActionEvent e) {
+            action.run();
+        }
+    }
+    
+    // ====================== PANEL MANAGEMENT ======================
+    
+    private void showHomePanel() {
+        System.out.println("Showing home panel");
+        switchPanel(jPanel5);
+        updateHomeStatistics();
+        safeRefreshAllTables();
+    }
+    
+    private void showStudentManagementPanel() {
+        System.out.println("Showing student management panel");
+        switchPanel(jPanel4);
+        safeRefreshStudentTable();
+    }
+    
+    private void showRoomManagementPanel() {
+        System.out.println("Showing room management panel");
+        switchPanel(jPanel3);
+        safeRefreshRoomTable();
+    }
+    
+    private void showFeeManagementPanel() {
+        System.out.println("Showing fee management panel");
+        switchPanel(jPanel6);
+        safeRefreshFeeTable();
+    }
+    
+    private void switchPanel(JPanel panel) {
+        try {
+            jPanel2.removeAll();
+            jPanel2.add(panel);
+            jPanel2.repaint();
+            jPanel2.revalidate();
+        } catch (Exception e) {
+            System.err.println("Error switching panel: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+    
+    // ====================== SAFE REFRESH METHODS ======================
+    
+    private void safeRefreshAllTables() {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                refreshStudentTable();
+                refreshRoomTable();
+                refreshFeeTable();
+                refreshHomeTables();
+                updateHomeStatistics();
+            } catch (Exception e) {
+                System.err.println("Error refreshing tables: " + e.getMessage());
+                e.printStackTrace();
+            }
+        });
+    }
+    
+    private void safeRefreshStudentTable() {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                refreshStudentTable();
+            } catch (Exception e) {
+                System.err.println("Error refreshing student table: " + e.getMessage());
+            }
+        });
+    }
+    
+    private void safeRefreshRoomTable() {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                refreshRoomTable();
+            } catch (Exception e) {
+                System.err.println("Error refreshing room table: " + e.getMessage());
+            }
+        });
+    }
+    
+    private void safeRefreshFeeTable() {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                refreshFeeTable();
+            } catch (Exception e) {
+                System.err.println("Error refreshing fee table: " + e.getMessage());
+            }
+        });
+    }
+    
+    void refreshAllTables() {
         refreshStudentTable();
         refreshRoomTable();
         refreshFeeTable();
-        
-        // Initialize status
-        updateDataStructureInfo();
-        
-        // Initialize home panel statistics
-        initializeHomePanel();
-    }
-
-    // Create status panel at bottom
-    private void createStatusPanel() {
-        JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        statusLabel = new JLabel("Queue: 0 | Stack: 0 | Deque: 0 | Total Students: 0");
-        statusPanel.add(statusLabel);
-        
-        // Add status panel to main panel
-        jPanel4.add(statusPanel, BorderLayout.SOUTH);
-    }
-    
-    // Initialize home panel with statistics
-    private void initializeHomePanel() {
-        jPanel5.removeAll();
-        jPanel5.setLayout(new BorderLayout());
-        
-        JLabel titleLabel = new JLabel("DASHBOARD OVERVIEW", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI Black", Font.BOLD, 24));
-        titleLabel.setForeground(new Color(102, 0, 0));
-        
-        JPanel statsPanel = new JPanel(new GridLayout(2, 3, 15, 15));
-        statsPanel.setBackground(new Color(255, 204, 255));
-        
-        String[] statTitles = {
-            "Total Students", "Total Rooms", "Available Rooms", 
-            "Occupied Rooms", "Total Revenue", "Pending Fees"
-        };
-        
-        for (String title : statTitles) {
-            JPanel statCard = new JPanel(new BorderLayout());
-            statCard.setBackground(Color.WHITE);
-            statCard.setBorder(javax.swing.BorderFactory.createLineBorder(new Color(102, 0, 0), 2));
-            
-            JLabel titleLabel1 = new JLabel(title, SwingConstants.CENTER); // Renamed to avoid conflict
-            titleLabel1.setFont(new Font("Segoe UI", Font.BOLD, 14));
-            titleLabel1.setForeground(new Color(102, 0, 0));
-            
-            JLabel valueLabel = new JLabel("0", SwingConstants.CENTER);
-            valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
-            valueLabel.setForeground(new Color(0, 102, 0));
-            
-            statCard.add(titleLabel1, BorderLayout.NORTH);
-            statCard.add(valueLabel, BorderLayout.CENTER);
-            statsPanel.add(statCard);
-        }
-        
-        jPanel5.add(titleLabel, BorderLayout.NORTH);
-        jPanel5.add(statsPanel, BorderLayout.CENTER);
-        jPanel5.revalidate();
-        jPanel5.repaint();
-        
+        refreshHomeTables();
         updateHomeStatistics();
     }
     
-    // Update home panel statistics
-    void updateHomeStatistics() {
-        if (jPanel5.getComponentCount() > 0 && jPanel5.getLayout() instanceof BorderLayout) {
-            Component centerComponent = ((BorderLayout) jPanel5.getLayout()).getLayoutComponent(BorderLayout.CENTER);
-            
-            if (centerComponent instanceof JPanel) {
-                JPanel statsPanel = (JPanel) centerComponent;
-                Component[] cards = statsPanel.getComponents();
-                
-                // Calculate statistics
-                int totalStudents = studentList.size();
-                int totalRooms = roomList.size();
-                int availableRooms = 0;
-                int occupiedRooms = 0;
-                
-                for (Room room : roomList) {
-                    if ("Available".equals(room.getStatus())) {
-                        availableRooms++;
-                    } else if ("Occupied".equals(room.getStatus())) {
-                        occupiedRooms++;
-                    }
-                }
-                
-                double totalRevenue = feeManager.calculateTotalRevenue();
-                double pendingFees = feeManager.calculateTotalPending();
-                
-                // Update labels if we have the right number of cards
-                if (cards.length >= 6) {
-                    for (int i = 0; i < 6 && i < cards.length; i++) {
-                        if (cards[i] instanceof JPanel) {
-                            JPanel card = (JPanel) cards[i];
-                            if (card.getComponentCount() >= 2 && card.getComponent(1) instanceof JLabel) {
-                                JLabel valueLabel = (JLabel) card.getComponent(1);
-                                switch (i) {
-                                    case 0: valueLabel.setText(String.valueOf(totalStudents)); break;
-                                    case 1: valueLabel.setText(String.valueOf(totalRooms)); break;
-                                    case 2: valueLabel.setText(String.valueOf(availableRooms)); break;
-                                    case 3: valueLabel.setText(String.valueOf(occupiedRooms)); break;
-                                    case 4: valueLabel.setText(String.format("Rs. %.2f", totalRevenue)); break;
-                                    case 5: valueLabel.setText(String.format("Rs. %.2f", pendingFees)); break;
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                statsPanel.revalidate();
-                statsPanel.repaint();
+    void refreshStudentTable() {
+        updateTable(jTable1, getStudentTableData());
+    }
+    
+    void refreshRoomTable() {
+        updateTable(jTable2, getRoomTableData());
+    }
+    
+    void refreshFeeTable() {
+        updateTable(jTable3, getFeeTableData());
+    }
+    
+    void refreshHomeTables() {
+        updateTable(jTable5, getStudentTableData());
+        updateTable(jTable4, getRoomTableData());
+    }
+    
+    private Object[][] getStudentTableData() {
+        if (controller == null) {
+            System.err.println("Controller is null in getStudentTableData");
+            return new Object[0][5];
+        }
+        
+        List<Student> students = controller.getAllStudents();
+        if (students == null || students.isEmpty()) {
+            return new Object[0][5];
+        }
+        
+        Object[][] data = new Object[students.size()][5];
+        for (int i = 0; i < students.size(); i++) {
+            Student s = students.get(i);
+            if (s != null) {
+                data[i] = new Object[]{
+                    s.getStudentId() != null ? s.getStudentId() : "",
+                    s.getName() != null ? s.getName() : "",
+                    s.getContact() != null ? s.getContact() : "",
+                    s.getAddress() != null ? s.getAddress() : "",
+                    s.getRoomNumber() != null ? s.getRoomNumber() : ""
+                };
             }
         }
+        return data;
     }
     
-    // Setup all action listeners
-    private void setupActionListeners() {
-        // Student Management
-        jButton4.addActionListener(e -> addStudentActionPerformed());
-        jButton5.addActionListener(e -> updateStudentActionPerformed());
-        jButton7.addActionListener(e -> deleteStudentActionPerformed());
-        jButton6.addActionListener(e -> searchStudent());
-        jButton8.addActionListener(e -> sortByStudentId());
-        jButton9.addActionListener(e -> sortByRoomNumber());
-        jButton10.addActionListener(e -> undoButtonActionPerformed());
-        
-        // Room Management
-        jButton19.addActionListener(e -> addRoomActionPerformed());
-        jButton20.addActionListener(e -> updateRoomActionPerformed());
-        jButton21.addActionListener(e -> removeRoomActionPerformed());
-        jButton13.addActionListener(e -> allocateRoomActionPerformed());
-        jButton14.addActionListener(e -> markMaintenanceActionPerformed());
-        jButton15.addActionListener(e -> searchRoomActionPerformed());
-        jButton17.addActionListener(e -> sortRoomsById());
-        jButton18.addActionListener(e -> sortRoomsByType());
-        
-        // Fee Management
-        jButton22.addActionListener(e -> recordPaymentActionPerformed());
-        jButton23.addActionListener(e -> showTotalPaidAmount());
-        jButton24.addActionListener(e -> showPendingAmount());
-        jButton25.addActionListener(e -> searchFeeActionPerformed());
-        jButton27.addActionListener(e -> sortFeesByRoomId());
-        jButton28.addActionListener(e -> sortFeesByStatus());
-        jButton26.addActionListener(e -> processQueueButtonActionPerformed());
-    }
-    
-    // Initialize with sample data
-    public void prepareInitialData() {
-        // Clear existing data first
-        studentList.clear();
-        roomList.clear();
-        studentMap.clear();
-        registrationQueue.clear();
-        undoStack.clear();
-        priorityDeque.clear();
-        
-        // Add initial students to studentList
-        addStudentWithValidation("1001", "Bikash Raj", "9802497438", "Kathmandu", "101");
-        addStudentWithValidation("1002", "Chris Bian", "9845116181", "Gorkha", "102");
-        addStudentWithValidation("1003", "John Doe", "9876543210", "Chitwan", "103");
-        addStudentWithValidation("1004", "Jane Smith", "9876543211", "Nepalgunj", "201");
-        addStudentWithValidation("1005", "Alice Johnson", "9841234567", "Pokhara", "104");
-        
-        // Add some students to registration queue
-        addToRegistrationQueue("1006", "Robert Brown", "9812345678", "Biratnagar", "202");
-        addToRegistrationQueue("1007", "Emily Davis", "9823456789", "Dharan", "203");
-        
-        // Add initial rooms
-        addRoomWithValidation("101", "Single Room", "A", 18000);
-        addRoomWithValidation("102", "Double Room", "A", 15000);
-        addRoomWithValidation("103", "Triple Room", "A", 12000);
-        addRoomWithValidation("201", "Single Room", "B", 18000);
-        addRoomWithValidation("202", "Double Room", "B", 15000);
-        
-        // Add initial fee records
-        feeManager.addFeeRecord(new FeeRecord("1001", "Bikash Raj", "101", 18000, "Paid"));
-        feeManager.addFeeRecord(new FeeRecord("1002", "Chris Bian", "102", 15000, "Pending"));
-        feeManager.addFeeRecord(new FeeRecord("1003", "John Doe", "103", 12000, "Over Due"));
-        
-        // Update home statistics
-        updateHomeStatistics();
-    }
-    
-    private boolean addStudentWithValidation(String id, String name, String contact, String address, String room) {
-        if (studentMap.containsKey(id)) {
-            logger.warning("Duplicate student ID: " + id);
-            return false;
+    private Object[][] getRoomTableData() {
+        if (controller == null) {
+            System.err.println("Controller is null in getRoomTableData");
+            return new Object[0][6];
         }
         
-        Student student = new Student(id, name, contact, address, room);
-        studentList.add(student);
-        studentMap.put(id, student);
-        return true;
-    }
-    
-    private boolean addRoomWithValidation(String roomNo, String roomName, String block, double fees) {
-        for (Room room : roomList) {
-            if (room.getRoomNumber().equals(roomNo)) {
-                logger.warning("Duplicate room number: " + roomNo);
-                return false;
+        List<Room> rooms = controller.getAllRooms();
+        if (rooms == null || rooms.isEmpty()) {
+            return new Object[0][6];
+        }
+        
+        Object[][] data = new Object[rooms.size()][6];
+        for (int i = 0; i < rooms.size(); i++) {
+            Room r = rooms.get(i);
+            if (r != null) {
+                data[i] = new Object[]{
+                    r.getRoomNumber() != null ? r.getRoomNumber() : "",
+                    r.getRoomName() != null ? r.getRoomName() : "",
+                    r.getBlock() != null ? r.getBlock() : "",
+                    r.getStudentId() != null ? r.getStudentId() : "N/A",
+                    String.format("Rs. %.2f", r.getFees()),
+                    r.getStatus() != null ? r.getStatus() : "Unknown"
+                };
             }
         }
-        
-        Room room = new Room(roomNo, roomName, block, fees);
-        roomList.add(room);
-        return true;
+        return data;
     }
     
-    private void addToRegistrationQueue(String id, String name, String contact, String address, String room) {
+    private Object[][] getFeeTableData() {
+        if (controller == null || controller.getFeeManager() == null) {
+            System.err.println("Controller or FeeManager is null in getFeeTableData");
+            return new Object[0][5];
+        }
+        
+        List<FeeRecord> fees = controller.getAllFeeRecords();
+        if (fees == null || fees.isEmpty()) {
+            return new Object[0][5];
+        }
+        
+        Object[][] data = new Object[fees.size()][5];
+        for (int i = 0; i < fees.size(); i++) {
+            FeeRecord f = fees.get(i);
+            if (f != null) {
+                data[i] = new Object[]{
+                    f.getStudentId() != null ? f.getStudentId() : "",
+                    f.getStudentName() != null ? f.getStudentName() : "",
+                    f.getRoomId() != null ? f.getRoomId() : "",
+                    String.format("Rs. %.2f", f.getAmount()),
+                    f.getStatus() != null ? f.getStatus() : "Unknown"
+                };
+            }
+        }
+        return data;
+    }
+    
+    private void updateTable(JTable table, Object[][] data) {
         try {
-            Student student = new Student(id, name, contact, address, room);
-            if (registrationQueue.size() < 20) {
-                registrationQueue.offer(student);
-                updateDataStructureInfo();
-            } else {
-                logger.warning("Registration queue is full!");
+            DefaultTableModel model = (DefaultTableModel) table.getModel();
+            model.setRowCount(0);
+            
+            for (Object[] row : data) {
+                model.addRow(row);
             }
         } catch (Exception e) {
-            logger.severe("Error adding to registration queue: " + e.getMessage());
+            System.err.println("Error updating table: " + e.getMessage());
+            e.printStackTrace();
         }
     }
-
-    // ========== STUDENT MANAGEMENT METHODS ==========
+    
+    void updateHomeStatistics() {
+        try {
+            if (controller == null) {
+                System.err.println("Controller is null in updateHomeStatistics");
+                return;
+            }
+            
+            // Update student count
+            if (controller.getHostel() != null) {
+                jTextField11.setText(String.valueOf(controller.getHostel().getStudentCount()));
+            } else {
+                jTextField11.setText("0");
+            }
+            
+            // Update room statistics
+            if (controller.getRoomManager() != null) {
+                jTextField12.setText(String.valueOf(controller.getRoomManager().getTotalRooms()));
+                jTextField13.setText(String.valueOf(controller.getRoomManager().getAvailableRoomsCount()));
+                jTextField14.setText(String.valueOf(controller.getRoomManager().getOccupiedRoomsCount()));
+            } else {
+                jTextField12.setText("0");
+                jTextField13.setText("0");
+                jTextField14.setText("0");
+            }
+            
+            // Update financial statistics
+            jTextField15.setText(String.format("Rs. %.2f", controller.getTotalRevenue()));
+            jTextField17.setText(String.format("Rs. %.2f", controller.getTotalPending()));
+            
+            // Update status label
+            int studentCount = (controller.getHostel() != null) ? controller.getHostel().getStudentCount() : 0;
+            int roomCount = (controller.getRoomManager() != null) ? controller.getRoomManager().getTotalRooms() : 0;
+            jLabel29.setText(String.format("Students: %d | Rooms: %d", studentCount, roomCount));
+            
+        } catch (Exception e) {
+            System.err.println("Error updating home statistics: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+    
+    // ====================== STUDENT MANAGEMENT ======================
     
     private void addStudentActionPerformed() {
         try {
-            String id = JOptionPane.showInputDialog(this, "Enter Student ID:");
-            if (id == null || id.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Student ID is required!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+            System.out.println("Opening student add form...");
+            StudentDetailsForm studentForm = new StudentDetailsForm(this);
+            studentForm.setVisible(true);
+            studentForm.setLocationRelativeTo(this);
             
-            // Check for duplicate ID
-            if (studentMap.containsKey(id)) {
-                JOptionPane.showMessageDialog(this, "Student ID already exists!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            
-            String name = JOptionPane.showInputDialog(this, "Enter Student Name:");
-            if (name == null || name.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Student name is required!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            
-            String contact = JOptionPane.showInputDialog(this, "Enter Contact Number:");
-            if (contact == null || contact.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Contact number is required!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            
-            // Validate contact number
-            if (!contact.matches("\\d{10}")) {
-                JOptionPane.showMessageDialog(this, "Contact number must be 10 digits!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            
-            String address = JOptionPane.showInputDialog(this, "Enter Address:");
-            if (address == null || address.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Address is required!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            
-            String room = JOptionPane.showInputDialog(this, "Enter Room Number:");
-            if (room == null || room.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Room number is required!", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            
-            // Create and add student
-            Student student = new Student(id, name, contact, address, room);
-            studentList.add(student);
-            studentMap.put(id, student);
-            
-            // Add fee record for student
-            double roomFee = getRoomFee(room);
-            feeManager.addFeeRecord(new FeeRecord(id, name, room, roomFee, "Pending"));
-            
-            // Refresh tables and statistics
-            refreshStudentTable();
-            refreshFeeTable();
-            updateHomeStatistics();
-            
-            JOptionPane.showMessageDialog(this, 
-                "Student added successfully!\n" +
-                "ID: " + id + "\n" +
-                "Name: " + name + "\n" +
-                "Room: " + room,
-                "Success", 
-                JOptionPane.INFORMATION_MESSAGE);                
+            // Add listener for when form is closed
+            studentForm.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosed(java.awt.event.WindowEvent e) {
+                    System.out.println("Student add form closed - refreshing tables");
+                    SwingUtilities.invokeLater(() -> {
+                        safeRefreshAllTables();
+                        updateHomeStatistics();
+                    });
+                }
+                
+                @Override
+                public void windowClosing(java.awt.event.WindowEvent e) {
+                    System.out.println("Student add form closing - refreshing tables");
+                    SwingUtilities.invokeLater(() -> {
+                        safeRefreshAllTables();
+                        updateHomeStatistics();
+                    });
+                }
+            });
         } catch (Exception e) {
-            logger.severe("Error adding student: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, "Error adding student: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            System.err.println("Error opening add student form: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error opening student form: " + e.getMessage());
         }
-    }
-    
-    private double getRoomFee(String roomNo) {
-        for (Room room : roomList) {
-            if (room.getRoomNumber().equals(roomNo)) {
-                return room.getFees();
-            }
-        }
-        return 15000.0; // Default fee
     }
     
     private void updateStudentActionPerformed() {
         try {
             int selectedRow = jTable1.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a student from the table!", "No Selection", JOptionPane.WARNING_MESSAGE);
+                showWarning("Please select a student to update!");
                 return;
             }
             
-            String studentId = jTable1.getValueAt(selectedRow, 0).toString();
-            Student student = studentMap.get(studentId);
+            // Validate row index
+            if (selectedRow >= jTable1.getRowCount()) {
+                showWarning("Invalid row selected. Please refresh the table.");
+                safeRefreshStudentTable();
+                return;
+            }
             
+            Object studentIdObj = jTable1.getValueAt(selectedRow, 0);
+            if (studentIdObj == null) {
+                showError("Invalid student data selected!");
+                return;
+            }
+            
+            String studentId = studentIdObj.toString();
+            System.out.println("Updating student with ID: " + studentId);
+            
+            if (controller == null) {
+                showError("Controller not initialized!");
+                return;
+            }
+            
+            Student student = controller.getStudentById(studentId);
             if (student == null) {
-                JOptionPane.showMessageDialog(this, "Student not found!", "Error", JOptionPane.ERROR_MESSAGE);
+                showError("Student not found!");
                 return;
             }
             
-            // Create update dialog
-            JPanel panel = new JPanel(new GridLayout(4, 2, 10, 10));
-            JTextField nameField = new JTextField(student.getName());
-            JTextField contactField = new JTextField(student.getContact());
-            JTextField addressField = new JTextField(student.getAddress());
-            JTextField roomField = new JTextField(student.getRoomNumber());
+            StudentDetailsForm studentForm = new StudentDetailsForm(this, student);
+            studentForm.setVisible(true);
+            studentForm.setLocationRelativeTo(this);
             
-            panel.add(new JLabel("Name:"));
-            panel.add(nameField);
-            panel.add(new JLabel("Contact:"));
-            panel.add(contactField);
-            panel.add(new JLabel("Address:"));
-            panel.add(addressField);
-            panel.add(new JLabel("Room:"));
-            panel.add(roomField);
-            
-            int result = JOptionPane.showConfirmDialog(this, panel, 
-                "Update Student ID: " + studentId, 
-                JOptionPane.OK_CANCEL_OPTION, 
-                JOptionPane.PLAIN_MESSAGE);
-            
-            if (result == JOptionPane.OK_OPTION) {
-                // Validation
-                if (nameField.getText().trim().isEmpty() || 
-                    contactField.getText().trim().isEmpty() || 
-                    addressField.getText().trim().isEmpty() || 
-                    roomField.getText().trim().isEmpty()) {
-                    
-                    JOptionPane.showMessageDialog(this, "All fields are required!", "Validation Error", JOptionPane.ERROR_MESSAGE);
-                    return;
+            studentForm.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosed(java.awt.event.WindowEvent e) {
+                    System.out.println("Student update form closed - refreshing tables");
+                    SwingUtilities.invokeLater(() -> {
+                        safeRefreshAllTables();
+                        updateHomeStatistics();
+                    });
                 }
                 
-                // Update student
-                student.setName(nameField.getText().trim());
-                student.setContact(contactField.getText().trim());
-                student.setAddress(addressField.getText().trim());
-                student.setRoomNumber(roomField.getText().trim());
-                
-                // Update fee record room if changed
-                if (!student.getRoomNumber().equals(roomField.getText().trim())) {
-                    FeeRecord fee = feeManager.getStudentFeeRecords(studentId).get(0);
-                    if (fee != null) {
-                        fee.setRoomId(roomField.getText().trim());
-                        fee.setAmount(getRoomFee(roomField.getText().trim()));
-                    }
+                @Override
+                public void windowClosing(java.awt.event.WindowEvent e) {
+                    System.out.println("Student update form closing - refreshing tables");
+                    SwingUtilities.invokeLater(() -> {
+                        safeRefreshAllTables();
+                        updateHomeStatistics();
+                    });
                 }
-                
-                refreshStudentTable();
-                refreshFeeTable();
-                
-                JOptionPane.showMessageDialog(this, 
-                    "Student updated successfully!\n" +
-                    "ID: " + studentId,
-                    "Success", 
-                    JOptionPane.INFORMATION_MESSAGE);
-            }
-            
+            });
         } catch (Exception e) {
-            logger.severe("Error updating student: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, "Error updating student: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            System.err.println("Error updating student: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error updating student: " + e.getMessage());
         }
     }
     
@@ -464,48 +560,146 @@ public class AdminDashboard extends javax.swing.JFrame {
         try {
             int selectedRow = jTable1.getSelectedRow();
             if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this, "Please select a student to delete!", "No Selection", JOptionPane.WARNING_MESSAGE);
+                showWarning("Please select a student to delete!");
                 return;
             }
             
-            String studentId = jTable1.getValueAt(selectedRow, 0).toString();
-            String studentName = jTable1.getValueAt(selectedRow, 1).toString();
-            
-            int confirm = JOptionPane.showConfirmDialog(this,
-                "Are you sure you want to delete student?\n" +
-                "ID: " + studentId + "\n" +
-                "Name: " + studentName,
-                "Confirm Delete",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE);
-            
-            if (confirm == JOptionPane.YES_OPTION) {
-                Student student = studentMap.remove(studentId);
-                if (student != null) {
-                    studentList.remove(student);
-                    
-                    // Add to undo stack
-                    pushToUndoStack(student);
-                    
-                    // Remove fee record
-                    feeManager.removeFeeRecord(studentId);
-                    
-                    // Refresh tables
-                    refreshStudentTable();
-                    refreshFeeTable();
-                    updateHomeStatistics();
-                    
-                    JOptionPane.showMessageDialog(this,
-                        "Student deleted successfully!\n" +
-                        "Undo available (" + undoStack.size() + " operations)",
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
-                }
+            // Validate row index before accessing data
+            if (selectedRow >= jTable1.getRowCount()) {
+                showWarning("Invalid row selected. Please refresh the table and try again.");
+                safeRefreshStudentTable();
+                return;
             }
             
+            // Check if the row has data (not null)
+            Object studentIdObj = jTable1.getValueAt(selectedRow, 0);
+            Object studentNameObj = jTable1.getValueAt(selectedRow, 1);
+            Object roomNumberObj = jTable1.getValueAt(selectedRow, 4);
+            
+            if (studentIdObj == null || studentNameObj == null || roomNumberObj == null) {
+                showWarning("Invalid student data selected. Please select a valid student.");
+                return;
+            }
+            
+            String studentId = studentIdObj.toString();
+            String studentName = studentNameObj.toString();
+            String roomNumber = roomNumberObj.toString();
+            
+            // Get other data with null checks
+            String contact = "";
+            String address = "";
+            Object contactObj = jTable1.getValueAt(selectedRow, 2);
+            Object addressObj = jTable1.getValueAt(selectedRow, 3);
+            if (contactObj != null) contact = contactObj.toString();
+            if (addressObj != null) address = addressObj.toString();
+            
+            int confirm = JOptionPane.showConfirmDialog(this, 
+                "Are you sure you want to delete student:\n" +
+                "Name: " + studentName + "\n" +
+                "ID: " + studentId + "\n" +
+                "Room: " + roomNumber + "?",
+                "Confirm Delete",
+                JOptionPane.YES_NO_OPTION);
+            
+            if (confirm == JOptionPane.YES_OPTION) {
+                // Create a copy of the student for potential undo
+                Student deletedStudent = new Student(studentId, 
+                    studentName,
+                    contact,
+                    address,
+                    roomNumber);
+                
+                // Store in undo stack
+                deletedStudentsStack.push(deletedStudent);
+                
+                if (controller.deleteStudent(studentId)) {
+                    // Update room status
+                    Room room = controller.getRoom(roomNumber);
+                    if (room != null) {
+                        room.vacateRoom();
+                    }
+                    
+                    // Remove fee record
+                    if (controller.getFeeManager() != null) {
+                        controller.getFeeManager().removeFeeRecord(studentId);
+                    }
+                    
+                    showSuccess("Student deleted successfully!\n(Can be undone using Undo button)");
+                    safeRefreshAllTables();
+                    jButton10.setEnabled(true);
+                } else {
+                    showError("Failed to delete student.");
+                }
+            }
         } catch (Exception e) {
-            logger.severe("Error deleting student: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, "Error deleting student: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            System.err.println("Error deleting student: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error deleting student: " + e.getMessage());
+        }
+    }
+    
+    private void undoButtonActionPerformed() {
+        try {
+            if (deletedStudentsStack.isEmpty()) {
+                showInfo("No students to undo!");
+                jButton10.setEnabled(false);
+                return;
+            }
+            
+            Student studentToRestore = deletedStudentsStack.peek();
+            
+            int confirm = JOptionPane.showConfirmDialog(this,
+                "Restore student:\n" +
+                "Name: " + studentToRestore.getName() + "\n" +
+                "ID: " + studentToRestore.getStudentId() + "\n" +
+                "Room: " + studentToRestore.getRoomNumber() + "?",
+                "Confirm Restore",
+                JOptionPane.YES_NO_OPTION);
+            
+            if (confirm == JOptionPane.YES_OPTION) {
+                studentToRestore = deletedStudentsStack.pop();
+                
+                // Check if student already exists
+                Student existingStudent = controller.getStudentById(studentToRestore.getStudentId());
+                if (existingStudent != null) {
+                    showError("Cannot restore student. A student with ID " + studentToRestore.getStudentId() + " already exists!");
+                    return;
+                }
+                
+                if (controller.addStudent(studentToRestore.getStudentId(),
+                    studentToRestore.getName(),
+                    studentToRestore.getContact(),
+                    studentToRestore.getAddress(),
+                    studentToRestore.getRoomNumber())) {
+                    
+                    Room room = controller.getRoom(studentToRestore.getRoomNumber());
+                    if (room != null) {
+                        room.occupyRoom(studentToRestore.getStudentId(), studentToRestore.getName());
+                        
+                        if (controller.getFeeManager() != null) {
+                            controller.getFeeManager().addFeeRecord(
+                                new FeeRecord(studentToRestore.getStudentId(),
+                                    studentToRestore.getName(),
+                                    studentToRestore.getRoomNumber(),
+                                    room.getFees(),
+                                    "Pending"));
+                        }
+                    }
+                    
+                    showSuccess("Student restored successfully!");
+                    safeRefreshAllTables();
+                    
+                    if (deletedStudentsStack.isEmpty()) {
+                        jButton10.setEnabled(false);
+                    }
+                } else {
+                    showError("Failed to restore student!");
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Error undoing student deletion: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error restoring student: " + e.getMessage());
         }
     }
     
@@ -513,56 +707,110 @@ public class AdminDashboard extends javax.swing.JFrame {
         try {
             String searchText = jTextField1.getText().trim();
             if (searchText.isEmpty()) {
-                refreshStudentTable(); // Show all if search is empty
+                refreshStudentTable();
                 return;
             }
-
+            
             DefaultTableModel model = (DefaultTableModel) jTable1.getModel();
-            model.setRowCount(0); // Clear table
+            model.setRowCount(0);
             
             int foundCount = 0;
-            
-            for (Student student : studentList) {
-                // Search in ID, Name, Contact, or Room
-                if (student.getStudentId().toLowerCase().contains(searchText.toLowerCase()) ||
-                    student.getName().toLowerCase().contains(searchText.toLowerCase()) ||
-                    student.getContact().contains(searchText) ||
-                    student.getRoomNumber().contains(searchText)) {
+            List<Student> students = controller.getAllStudents();
+            if (students != null) {
+                for (Student student : students) {
+                    if (student == null) continue;
                     
-                    Object[] row = {
-                        student.getStudentId(),
-                        student.getName(),
-                        student.getContact(),
-                        student.getAddress(),
-                        student.getRoomNumber()
-                    };
-                    model.addRow(row);
-                    foundCount++;
+                    boolean matches = false;
+                    if (student.getStudentId() != null && student.getStudentId().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (student.getName() != null && student.getName().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (student.getContact() != null && student.getContact().contains(searchText)) {
+                        matches = true;
+                    } else if (student.getAddress() != null && student.getAddress().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (student.getRoomNumber() != null && student.getRoomNumber().contains(searchText)) {
+                        matches = true;
+                    }
+                    
+                    if (matches) {
+                        model.addRow(new Object[]{
+                            student.getStudentId(),
+                            student.getName(),
+                            student.getContact(),
+                            student.getAddress(),
+                            student.getRoomNumber()
+                        });
+                        foundCount++;
+                    }
                 }
             }
             
             if (foundCount == 0) {
-                JOptionPane.showMessageDialog(this, 
-                    "No students found matching: " + searchText,
-                    "Search Results",
-                    JOptionPane.INFORMATION_MESSAGE);
-            } else {
-                JOptionPane.showMessageDialog(this,
-                    "Found " + foundCount + " student(s)",
-                    "Search Results",
-                    JOptionPane.INFORMATION_MESSAGE);
+                showInfo("No students found matching: " + searchText);
             }
-            
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error during search: " + e.getMessage(),
-                "Search Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Search error: " + e.getMessage());
+            System.err.println("Error searching students: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error searching students: " + e.getMessage());
         }
     }
     
-    // ========== ROOM MANAGEMENT METHODS ==========
+    private void sortByStudentId() {
+        try {
+            List<Student> students = controller.getAllStudents();
+            if (students == null || students.size() <= 1) return;
+            
+            // Bubble sort by student ID
+            for (int i = 0; i < students.size() - 1; i++) {
+                for (int j = 0; j < students.size() - i - 1; j++) {
+                    String id1 = students.get(j).getStudentId();
+                    String id2 = students.get(j + 1).getStudentId();
+                    
+                    if (id1 != null && id2 != null && id1.compareTo(id2) > 0) {
+                        Student temp = students.get(j);
+                        students.set(j, students.get(j + 1));
+                        students.set(j + 1, temp);
+                    }
+                }
+            }
+            refreshStudentTable();
+            showInfo("Students sorted by ID ");
+        } catch (Exception e) {
+            System.err.println("Error sorting by student ID: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error sorting students: " + e.getMessage());
+        }
+    }
+    
+    private void sortByRoomNumber() {
+        try {
+            List<Student> students = controller.getAllStudents();
+            if (students == null || students.size() <= 1) return;
+            
+            // Bubble sort by room number
+            for (int i = 0; i < students.size() - 1; i++) {
+                for (int j = 0; j < students.size() - i - 1; j++) {
+                    String room1 = students.get(j).getRoomNumber();
+                    String room2 = students.get(j + 1).getRoomNumber();
+                    
+                    if (room1 != null && room2 != null && room1.compareTo(room2) > 0) {
+                        Student temp = students.get(j);
+                        students.set(j, students.get(j + 1));
+                        students.set(j + 1, temp);
+                    }
+                }
+            }
+            refreshStudentTable();
+            showInfo("Students sorted by room number (Bubble Sort)!");
+        } catch (Exception e) {
+            System.err.println("Error sorting by room number: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error sorting students: " + e.getMessage());
+        }
+    }
+    
+    // ====================== ROOM MANAGEMENT ======================
     
     private void addRoomActionPerformed() {
         try {
@@ -572,181 +820,101 @@ public class AdminDashboard extends javax.swing.JFrame {
             String feesStr = jComboBox2.getSelectedItem().toString();
             
             if (roomNumber.isEmpty() || roomName.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "Please fill in all required fields!",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                showError("Please fill Room ID and Room Name fields!");
                 return;
-            }
-            
-            // Check for duplicate room number
-            for (Room room : roomList) {
-                if (room.getRoomNumber().equals(roomNumber)) {
-                    JOptionPane.showMessageDialog(this,
-                        "Room number already exists!",
-                        "Duplicate Room",
-                        JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
             }
             
             try {
                 double fees = Double.parseDouble(feesStr);
-                Room room = new Room(roomNumber, roomName, block, fees);
-                roomList.add(room);
-                
-                JOptionPane.showMessageDialog(this,
-                    "Room added successfully!\n" +
-                    "Room: " + roomNumber + "\n" +
-                    "Name: " + roomName + "\n" +
-                    "Block: " + block + "\n" +
-                    "Fees: Rs. " + String.format("%.2f", fees),
-                    "Success",
-                    JOptionPane.INFORMATION_MESSAGE);
-                
-                refreshRoomTable();
-                updateHomeStatistics();
-                clearRoomForm();
-                
+                if (controller.addRoom(roomNumber, roomName, block, fees)) {
+                    showSuccess("Room added successfully!");
+                    
+                    Room newRoom = controller.getRoom(roomNumber);
+                    if (newRoom != null) {
+                        addToRoomQueue(newRoom, "ADDED");
+                    }
+                    
+                    safeRefreshAllTables();
+                    clearRoomForm();
+                } else {
+                    showError("Room number already exists!");
+                }
             } catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(this,
-                    "Invalid fee amount! Please enter a valid number.",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                showError("Invalid fee amount! Please enter a valid number.");
             }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error adding room: " + e.getMessage(),
-                "Add Room Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Add room error: " + e.getMessage());
+            System.err.println("Error adding room: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error adding room: " + e.getMessage());
         }
     }
     
     private void updateRoomActionPerformed() {
         try {
             String roomNumber = jTextField2.getText().trim();
-            
             if (roomNumber.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "Please enter room number to update!",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                showError("Enter room number to update!");
                 return;
             }
             
-            Room roomToUpdate = null;
-            for (Room room : roomList) {
-                if (room.getRoomNumber().equals(roomNumber)) {
-                    roomToUpdate = room;
-                    break;
-                }
-            }
-            
-            if (roomToUpdate == null) {
-                JOptionPane.showMessageDialog(this,
-                    "Room not found: " + roomNumber,
-                    "Not Found",
-                    JOptionPane.WARNING_MESSAGE);
+            Room room = controller.getRoom(roomNumber);
+            if (room == null) {
+                showError("Room not found!");
                 return;
             }
+            
+            String roomName = jTextField3.getText().trim();
+            String block = jComboBox1.getSelectedItem().toString();
+            String feesStr = jComboBox2.getSelectedItem().toString();
             
             try {
-                double fees = Double.parseDouble(jComboBox2.getSelectedItem().toString());
-                roomToUpdate.setRoomName(jTextField3.getText().trim());
-                roomToUpdate.setBlock(jComboBox1.getSelectedItem().toString());
-                roomToUpdate.setFees(fees);
+                double fees = Double.parseDouble(feesStr);
+                room.setRoomName(roomName);
+                room.setBlock(block);
+                room.setFees(fees);
                 
-                JOptionPane.showMessageDialog(this,
-                    "Room updated successfully!\n" +
-                    "Room: " + roomNumber + "\n" +
-                    "Name: " + roomToUpdate.getRoomName() + "\n" +
-                    "Block: " + roomToUpdate.getBlock() + "\n" +
-                    "Fees: Rs. " + String.format("%.2f", fees),
-                    "Success",
-                    JOptionPane.INFORMATION_MESSAGE);
-                
-                refreshRoomTable();
-                updateHomeStatistics();
+                showSuccess("Room updated successfully!");
+                safeRefreshAllTables();
                 clearRoomForm();
-                
             } catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(this,
-                    "Invalid fee amount! Please enter a valid number.",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                showError("Invalid fee amount! Please enter a valid number.");
             }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error updating room: " + e.getMessage(),
-                "Update Room Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Update room error: " + e.getMessage());
+            System.err.println("Error updating room: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error updating room: " + e.getMessage());
         }
     }
     
     private void removeRoomActionPerformed() {
         try {
             String roomNumber = jTextField2.getText().trim();
-            
             if (roomNumber.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "Please enter room number to remove!",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                showError("Enter room number to remove!");
                 return;
             }
             
             int confirm = JOptionPane.showConfirmDialog(this,
-                "Are you sure you want to remove room " + roomNumber + "?",
+                "Remove room " + roomNumber + "?\n" +
+                "This action cannot be undone!",
                 "Confirm Remove",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE);
+                JOptionPane.YES_NO_OPTION);
             
             if (confirm == JOptionPane.YES_OPTION) {
-                Room roomToRemove = null;
-                for (Room room : roomList) {
-                    if (room.getRoomNumber().equals(roomNumber)) {
-                        roomToRemove = room;
-                        break;
-                    }
-                }
+                Room roomToRemove = controller.getRoom(roomNumber);
                 
-                if (roomToRemove != null) {
-                    // Check if room is occupied
-                    if ("Occupied".equals(roomToRemove.getStatus())) {
-                        JOptionPane.showMessageDialog(this,
-                            "Cannot remove occupied room!\n" +
-                            "Please vacate the room first.",
-                            "Room Occupied",
-                            JOptionPane.WARNING_MESSAGE);
-                        return;
-                    }
-                    
-                    roomList.remove(roomToRemove);
-                    
-                    JOptionPane.showMessageDialog(this,
-                        "Room removed successfully!\n" +
-                        "Room: " + roomNumber,
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
-                    
-                    refreshRoomTable();
-                    updateHomeStatistics();
+                if (controller.removeRoom(roomNumber)) {
+                    showSuccess("Room removed successfully!");
+                    safeRefreshAllTables();
                     clearRoomForm();
                 } else {
-                    JOptionPane.showMessageDialog(this,
-                        "Room not found: " + roomNumber,
-                        "Not Found",
-                        JOptionPane.WARNING_MESSAGE);
+                    showError("Cannot remove occupied room or room not found!");
                 }
             }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error removing room: " + e.getMessage(),
-                "Remove Room Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Remove room error: " + e.getMessage());
+            System.err.println("Error removing room: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error removing room: " + e.getMessage());
         }
     }
     
@@ -756,147 +924,76 @@ public class AdminDashboard extends javax.swing.JFrame {
             String studentId = jTextField4.getText().trim();
             
             if (roomNumber.isEmpty() || studentId.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "Please enter both room number and student ID!",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                showError("Enter room number and student ID!");
                 return;
             }
             
-            // Find room
-            Room room = null;
-            for (Room r : roomList) {
-                if (r.getRoomNumber().equals(roomNumber)) {
-                    room = r;
-                    break;
-                }
-            }
-            
+            Room room = controller.getRoom(roomNumber);
             if (room == null) {
-                JOptionPane.showMessageDialog(this,
-                    "Room not found: " + roomNumber,
-                    "Not Found",
-                    JOptionPane.WARNING_MESSAGE);
+                showError("Room not found!");
                 return;
             }
             
             if (room.isOccupied()) {
-                JOptionPane.showMessageDialog(this,
-                    "Room " + roomNumber + " is already occupied!",
-                    "Room Occupied",
-                    JOptionPane.WARNING_MESSAGE);
+                showError("Room is already occupied!");
                 return;
             }
             
-            // Find student
-            Student student = studentMap.get(studentId);
+            Student student = controller.getStudentById(studentId);
             if (student == null) {
-                JOptionPane.showMessageDialog(this,
-                    "Student not found with ID: " + studentId,
-                    "Student Not Found",
-                    JOptionPane.WARNING_MESSAGE);
+                showError("Student not found!");
                 return;
             }
             
-            // Allocate room
-            room.setStudentId(studentId);
-            room.setStatus("Occupied");
-            student.setRoomNumber(roomNumber);
-            
-            // Update fee record
-            List<FeeRecord> studentFees = feeManager.getStudentFeeRecords(studentId);
-            if (!studentFees.isEmpty()) {
-                FeeRecord fee = studentFees.get(0);
-                fee.setRoomId(roomNumber);
-                fee.setAmount(room.getFees());
+            if (room.occupyRoom(studentId, student.getName())) {
+                student.setRoomNumber(roomNumber);
+                
+                showSuccess("Room allocated successfully!");
+                safeRefreshAllTables();
+                
+                if (controller.getFeeManager() != null && controller.getFeeRecord(studentId) == null) {
+                    controller.getFeeManager().addFeeRecord(
+                        new FeeRecord(studentId, student.getName(), roomNumber, room.getFees(), "Pending"));
+                }
+                
+                clearRoomForm();
+            } else {
+                showError("Failed to allocate room!");
             }
-            
-            JOptionPane.showMessageDialog(this,
-                "Room allocated successfully!\n" +
-                "Room: " + roomNumber + "\n" +
-                "Student: " + student.getName() + " (ID: " + studentId + ")",
-                "Success",
-                JOptionPane.INFORMATION_MESSAGE);
-            
-            refreshRoomTable();
-            refreshStudentTable();
-            refreshFeeTable();
-            updateHomeStatistics();
-            clearRoomForm();
-            
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error allocating room: " + e.getMessage(),
-                "Allocation Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Allocate room error: " + e.getMessage());
+            System.err.println("Error allocating room: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error allocating room: " + e.getMessage());
         }
     }
     
     private void markMaintenanceActionPerformed() {
         try {
             String roomNumber = jTextField2.getText().trim();
-            
             if (roomNumber.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "Please enter room number for maintenance!",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                showError("Enter room number!");
                 return;
             }
             
-            Room room = null;
-            for (Room r : roomList) {
-                if (r.getRoomNumber().equals(roomNumber)) {
-                    room = r;
-                    break;
-                }
-            }
-            
+            Room room = controller.getRoom(roomNumber);
             if (room == null) {
-                JOptionPane.showMessageDialog(this,
-                    "Room not found: " + roomNumber,
-                    "Not Found",
-                    JOptionPane.WARNING_MESSAGE);
+                showError("Room not found!");
                 return;
             }
             
-            int confirm = JOptionPane.showConfirmDialog(this,
-                "Mark room " + roomNumber + " for maintenance?\n" +
-                "This will vacate the room if occupied.",
-                "Confirm Maintenance",
-                JOptionPane.YES_NO_OPTION,
-                JOptionPane.WARNING_MESSAGE);
-            
-            if (confirm == JOptionPane.YES_OPTION) {
-                // Vacate room if occupied
-                if (room.isOccupied()) {
-                    String studentId = room.getStudentId();
-                    Student student = studentMap.get(studentId);
-                    if (student != null) {
-                        student.setRoomNumber("");
-                    }
-                    room.setStudentId(null);
-                }
-                
-                room.setStatus("Maintenance");
-                
-                JOptionPane.showMessageDialog(this,
-                    "Room marked for maintenance: " + roomNumber,
-                    "Maintenance",
-                    JOptionPane.INFORMATION_MESSAGE);
-                
-                refreshRoomTable();
-                refreshStudentTable();
-                updateHomeStatistics();
-                clearRoomForm();
+            if (room.isOccupied()) {
+                showError("Cannot mark occupied room for maintenance!");
+                return;
             }
+            
+            room.setStatus("Maintenance");
+            showSuccess("Room marked for maintenance!");
+            safeRefreshAllTables();
+            clearRoomForm();
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error marking maintenance: " + e.getMessage(),
-                "Maintenance Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Maintenance error: " + e.getMessage());
+            System.err.println("Error marking room for maintenance: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error marking room for maintenance: " + e.getMessage());
         }
     }
     
@@ -908,168 +1005,249 @@ public class AdminDashboard extends javax.swing.JFrame {
                 return;
             }
             
-            List<Room> searchResults = new ArrayList<>();
-            for (Room room : roomList) {
-                if (room.getRoomNumber().contains(searchText) ||
-                    room.getRoomName().toLowerCase().contains(searchText.toLowerCase()) ||
-                    room.getBlock().toLowerCase().contains(searchText.toLowerCase()) ||
-                    room.getStatus().toLowerCase().contains(searchText.toLowerCase())) {
-                    searchResults.add(room);
+            DefaultTableModel model = (DefaultTableModel) jTable2.getModel();
+            model.setRowCount(0);
+            
+            int foundCount = 0;
+            List<Room> rooms = controller.getAllRooms();
+            if (rooms != null) {
+                for (Room room : rooms) {
+                    if (room == null) continue;
+                    
+                    boolean matches = false;
+                    if (room.getRoomNumber() != null && room.getRoomNumber().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (room.getRoomName() != null && room.getRoomName().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (room.getBlock() != null && room.getBlock().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (room.getStatus() != null && room.getStatus().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (room.getStudentId() != null && !room.getStudentId().equals("N/A") && 
+                               room.getStudentId().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    }
+                    
+                    if (matches) {
+                        model.addRow(new Object[]{
+                            room.getRoomNumber(),
+                            room.getRoomName(),
+                            room.getBlock(),
+                            room.getStudentId() != null ? room.getStudentId() : "N/A",
+                            String.format("Rs. %.2f", room.getFees()),
+                            room.getStatus()
+                        });
+                        foundCount++;
+                    }
                 }
             }
             
-            DefaultTableModel model = (DefaultTableModel) jTable2.getModel();
-            model.setRowCount(0); // Clear table
-            
-            for (Room room : searchResults) {
-                Object[] row = {
-                    room.getRoomNumber(),
-                    room.getRoomName(),
-                    room.getBlock(),
-                    room.getStudentId() != null ? room.getStudentId() : "N/A",
-                    String.format("Rs. %.2f", room.getFees()),
-                    room.getStatus()
-                };
-                model.addRow(row);
+            if (foundCount == 0) {
+                showInfo("No rooms found matching: " + searchText);
             }
-            
-            JOptionPane.showMessageDialog(this,
-                "Found " + searchResults.size() + " room(s) matching: " + searchText,
-                "Search Results",
-                JOptionPane.INFORMATION_MESSAGE);
-            
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error searching rooms: " + e.getMessage(),
-                "Search Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Room search error: " + e.getMessage());
+            System.err.println("Error searching rooms: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error searching rooms: " + e.getMessage());
         }
     }
     
-    // ========== FEE MANAGEMENT METHODS ==========
+    private void sortRoomsById() {
+        try {
+            List<Room> rooms = controller.getAllRooms();
+            if (rooms == null || rooms.size() <= 1) return;
+            
+            // Bubble sort by room ID
+            for (int i = 0; i < rooms.size() - 1; i++) {
+                for (int j = 0; j < rooms.size() - i - 1; j++) {
+                    String id1 = rooms.get(j).getRoomNumber();
+                    String id2 = rooms.get(j + 1).getRoomNumber();
+                    
+                    if (id1 != null && id2 != null && id1.compareTo(id2) > 0) {
+                        Room temp = rooms.get(j);
+                        rooms.set(j, rooms.get(j + 1));
+                        rooms.set(j + 1, temp);
+                    }
+                }
+            }
+            refreshRoomTable();
+            showInfo("Rooms sorted by ID");
+        } catch (Exception e) {
+            System.err.println("Error sorting rooms by ID: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error sorting rooms: " + e.getMessage());
+        }
+    }
+    
+    private void sortRoomsByType() {
+        try {
+            List<Room> rooms = controller.getAllRooms();
+            if (rooms == null || rooms.size() <= 1) return;
+            
+            // Bubble sort by room name/type
+            for (int i = 0; i < rooms.size() - 1; i++) {
+                for (int j = 0; j < rooms.size() - i - 1; j++) {
+                    String type1 = rooms.get(j).getRoomName();
+                    String type2 = rooms.get(j + 1).getRoomName();
+                    
+                    if (type1 != null && type2 != null && type1.compareTo(type2) > 0) {
+                        Room temp = rooms.get(j);
+                        rooms.set(j, rooms.get(j + 1));
+                        rooms.set(j + 1, temp);
+                    }
+                }
+            }
+            refreshRoomTable();
+            showInfo("Rooms sorted by type");
+        } catch (Exception e) {
+            System.err.println("Error sorting rooms by type: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error sorting rooms: " + e.getMessage());
+        }
+    }
+    
+    private void clearRoomForm() {
+        jTextField2.setText("");
+        jTextField3.setText("");
+        jTextField4.setText("");
+        jTextField5.setText("");
+        jComboBox1.setSelectedIndex(0);
+        jComboBox2.setSelectedIndex(0);
+    }
+    
+    // ====================== FEE MANAGEMENT ======================
     
     private void recordPaymentActionPerformed() {
         try {
             String studentId = jTextField6.getText().trim();
-            String studentName = jTextField7.getText().trim();
-            String roomId = jTextField8.getText().trim();
-            String amountStr = jTextField9.getText().trim();
-            String status = jComboBox6.getSelectedItem().toString();
             
-            if (studentId.isEmpty() || studentName.isEmpty() || roomId.isEmpty() || amountStr.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "Please fill in all required fields!",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+            if (studentId.isEmpty()) {
+                showError("Please enter Student ID!");
                 return;
             }
             
-            try {
-                double amount = Double.parseDouble(amountStr);
-                FeeRecord feeRecord = new FeeRecord(studentId, studentName, roomId, amount, status);
+            FeeRecord feeRecord = controller.getFeeRecord(studentId);
+            if (feeRecord == null) {
+                showError("No fee record found for student ID: " + studentId);
+                return;
+            }
+            
+            if (feeRecord.isPaid()) {
+                showInfo("Payment already recorded for this student!");
+                return;
+            }
+            
+            int confirm = JOptionPane.showConfirmDialog(this,
+                "Record payment for:\n" +
+                "Student: " + feeRecord.getStudentName() + "\n" +
+                "Amount: Rs. " + String.format("%.2f", feeRecord.getAmount()) + "\n" +
+                "Room: " + feeRecord.getRoomId(),
+                "Confirm Payment",
+                JOptionPane.YES_NO_OPTION);
+            
+            if (confirm == JOptionPane.YES_OPTION) {
+                paymentQueue.add(new PaymentRequest(studentId, feeRecord.getStudentName(), 
+                    feeRecord.getAmount(), feeRecord.getRoomId()));
                 
-                boolean success = feeManager.addFeeRecord(feeRecord);
+                showInfo("Payment added to processing queue!\n" +
+                    "Queue size: " + paymentQueue.size() + "\n" +
+                    "Click 'Process Queue' to complete payment.");
                 
-                if (success) {
-                    JOptionPane.showMessageDialog(this,
-                        "Payment recorded successfully!\n" +
-                        "Student: " + studentName + " (ID: " + studentId + ")\n" +
-                        "Amount: Rs. " + String.format("%.2f", amount) + "\n" +
-                        "Status: " + status,
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
-                    
-                    refreshFeeTable();
-                    updateHomeStatistics();
-                    clearFeeForm();
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                        "Failed to record payment. Student may have a pending fee!",
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE);
-                }
-            } catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(this,
-                    "Invalid amount! Please enter a valid number.",
-                    "Validation Error",
-                    JOptionPane.ERROR_MESSAGE);
+                jTextField6.setText("");
             }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error recording payment: " + e.getMessage(),
-                "Payment Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Payment error: " + e.getMessage());
+            System.err.println("Error recording payment: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error recording payment: " + e.getMessage());
+        }
+    }
+    
+    private void processQueueButtonActionPerformed() {
+        try {
+            if (paymentQueue.isEmpty()) {
+                showInfo("Payment queue is empty!");
+                return;
+            }
+            
+            PaymentRequest nextPayment = paymentQueue.peek();
+            
+            int confirm = JOptionPane.showConfirmDialog(this, 
+                "Process payment for:\n" +
+                "Student: " + nextPayment.getStudentName() + "\n" +
+                "Amount: Rs. " + String.format("%.2f", nextPayment.getAmount()) + "\n" +
+                "Room: " + nextPayment.getRoomId(),
+                "Processing Payment",
+                JOptionPane.YES_NO_OPTION);
+            
+            if (confirm == JOptionPane.YES_OPTION) {
+                nextPayment = paymentQueue.poll();
+                
+                if (controller.recordPayment(nextPayment.getStudentId())) {
+                    showSuccess("Payment processed successfully!\n" +
+                        "Student: " + nextPayment.getStudentName() + "\n" +
+                        "Amount: Rs. " + String.format("%.2f", nextPayment.getAmount()));
+                    safeRefreshAllTables();
+                } else {
+                    showError("Failed to process payment!");
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Error processing payment queue: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error processing payment: " + e.getMessage());
         }
     }
     
     private void showTotalPaidAmount() {
-        double totalRevenue = feeManager.calculateTotalRevenue();
-        double totalPending = feeManager.calculateTotalPending();
-        
-        StringBuilder report = new StringBuilder();
-        report.append("FEE SUMMARY REPORT\n");
-        report.append("===================\n");
-        report.append("Total Revenue: Rs. ").append(String.format("%.2f", totalRevenue)).append("\n");
-        report.append("Total Pending: Rs. ").append(String.format("%.2f", totalPending)).append("\n");
-        report.append("===================\n");
-        report.append("Paid Fees: ").append(feeManager.getPaidFees().size()).append("\n");
-        report.append("Pending Fees: ").append(feeManager.getPendingFees().size()).append("\n");
-        report.append("Overdue Fees: ").append(feeManager.getOverdueFees().size()).append("\n");
-        
-        JOptionPane.showMessageDialog(this,
-            report.toString(),
-            "Fee Summary",
-            JOptionPane.INFORMATION_MESSAGE);
+        try {
+            double totalRevenue = controller.getTotalRevenue();
+            double totalPending = controller.getTotalPending();
+            
+            String message = String.format(
+                "Total Revenue (Paid): Rs. %.2f\n" +
+                "Total Pending: Rs. %.2f\n" +
+                "Total Expected: Rs. %.2f",
+                totalRevenue, totalPending, totalRevenue + totalPending
+            );
+            
+            showInfo(message, "Fee Summary");
+        } catch (Exception e) {
+            System.err.println("Error showing total paid amount: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error calculating fee summary: " + e.getMessage());
+        }
     }
     
     private void showPendingAmount() {
-        List<FeeRecord> pendingFees = feeManager.getPendingFees();
-        List<FeeRecord> overdueFees = feeManager.getOverdueFees();
-        
-        if (pendingFees.isEmpty() && overdueFees.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                "No pending or overdue fees!",
-                "All Paid",
-                JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        
-        StringBuilder report = new StringBuilder();
-        report.append("PENDING AND OVERDUE FEES\n");
-        report.append("========================\n");
-        
-        if (!pendingFees.isEmpty()) {
-            report.append("\nPENDING FEES:\n");
-            double pendingTotal = 0;
+        try {
+            if (controller.getFeeManager() == null) {
+                showError("Fee manager not initialized!");
+                return;
+            }
+            
+            List<FeeRecord> pendingFees = controller.getFeeManager().getPendingFees();
+            
+            if (pendingFees == null || pendingFees.isEmpty()) {
+                showInfo("No pending fees!");
+                return;
+            }
+            
+            StringBuilder message = new StringBuilder("PENDING FEES:\n\n");
+            double total = 0;
+            int count = 1;
             for (FeeRecord fee : pendingFees) {
-                report.append("- ").append(fee.getStudentName())
-                      .append(" (ID: ").append(fee.getStudentId())
-                      .append("): Rs. ").append(String.format("%.2f", fee.getAmount())).append("\n");
-                pendingTotal += fee.getAmount();
+                message.append(String.format("%d. %s (ID: %s)\n", count++, fee.getStudentName(), fee.getStudentId()));
+                message.append(String.format("   Room: %s, Amount: Rs. %.2f\n", fee.getRoomId(), fee.getAmount()));
+                total += fee.getAmount();
             }
-            report.append("Total Pending: Rs. ").append(String.format("%.2f", pendingTotal)).append("\n");
+            message.append(String.format("\nTotal Pending: Rs. %.2f", total));
+            
+            showInfo(message.toString(), "Pending Fees");
+        } catch (Exception e) {
+            System.err.println("Error showing pending amount: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error calculating pending fees: " + e.getMessage());
         }
-        
-        if (!overdueFees.isEmpty()) {
-            report.append("\nOVERDUE FEES:\n");
-            double overdueTotal = 0;
-            for (FeeRecord fee : overdueFees) {
-                double lateFee = fee.getAmount() * 0.1; // 10% late fee
-                report.append("- ").append(fee.getStudentName())
-                      .append(" (ID: ").append(fee.getStudentId())
-                      .append("): Rs. ").append(String.format("%.2f", fee.getAmount()))
-                      .append(" (Late fee: Rs. ").append(String.format("%.2f", lateFee)).append(")\n");
-                overdueTotal += fee.getAmount() + lateFee;
-            }
-            report.append("Total Overdue (incl. late fee): Rs. ").append(String.format("%.2f", overdueTotal)).append("\n");
-        }
-        
-        JOptionPane.showMessageDialog(this,
-            report.toString(),
-            "Pending Fees Report",
-            JOptionPane.INFORMATION_MESSAGE);
     }
     
     private void searchFeeActionPerformed() {
@@ -1080,496 +1258,215 @@ public class AdminDashboard extends javax.swing.JFrame {
                 return;
             }
             
-            List<FeeRecord> searchResults = feeManager.searchByStudentName(searchText);
-            
             DefaultTableModel model = (DefaultTableModel) jTable3.getModel();
-            model.setRowCount(0); // Clear table
+            model.setRowCount(0);
             
-            for (FeeRecord fee : searchResults) {
-                Object[] row = {
-                    fee.getStudentId(),
-                    fee.getStudentName(),
-                    fee.getRoomId(),
-                    String.format("Rs. %.2f", fee.getAmount()),
-                    fee.getStatus()
-                };
-                model.addRow(row);
-            }
-            
-            JOptionPane.showMessageDialog(this,
-                "Found " + searchResults.size() + " fee record(s) matching: " + searchText,
-                "Search Results",
-                JOptionPane.INFORMATION_MESSAGE);
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error searching fees: " + e.getMessage(),
-                "Search Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Fee search error: " + e.getMessage());
-        }
-    }
-    
-    // ========== DATA STRUCTURE OPERATIONS ==========
-    
-    // STACK OPERATIONS - Push to undo stack
-    private void pushToUndoStack(Student student) {
-        try {
-            if (undoStack.size() >= 10) {
-                undoStack.pollFirst(); // Remove oldest if stack is full
-            }
-            undoStack.offerLast(student);
-            updateDataStructureInfo();
-        } catch (Exception e) {
-            logger.severe("Error pushing to undo stack: " + e.getMessage());
-        }
-    }
-    
-    // Method for Undo button
-    private void undoButtonActionPerformed() {
-        try {
-            if (undoStack.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "No operations to undo!",
-                    "Undo Stack Empty",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            
-            Student student = undoStack.pollLast();
-            if (student != null) {
-                // Check if student already exists
-                if (!studentMap.containsKey(student.getStudentId())) {
-                    studentList.add(student);
-                    studentMap.put(student.getStudentId(), student);
+            int foundCount = 0;
+            List<FeeRecord> fees = controller.getAllFeeRecords();
+            if (fees != null) {
+                for (FeeRecord fee : fees) {
+                    if (fee == null) continue;
                     
-                    // Restore fee record
-                    double roomFee = getRoomFee(student.getRoomNumber());
-                    feeManager.addFeeRecord(new FeeRecord(
-                        student.getStudentId(),
-                        student.getName(),
-                        student.getRoomNumber(),
-                        roomFee,
-                        "Pending"
-                    ));
+                    boolean matches = false;
+                    if (fee.getStudentId() != null && fee.getStudentId().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (fee.getStudentName() != null && fee.getStudentName().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (fee.getRoomId() != null && fee.getRoomId().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    } else if (fee.getStatus() != null && fee.getStatus().toLowerCase().contains(searchText.toLowerCase())) {
+                        matches = true;
+                    }
                     
-                    refreshStudentTable();
-                    refreshFeeTable();
-                    updateHomeStatistics();
-                    
-                    JOptionPane.showMessageDialog(this,
-                        "Undo successful!\nRestored: " + student.getName() + 
-                        "\nID: " + student.getStudentId(),
-                        "Undo",
-                        JOptionPane.INFORMATION_MESSAGE);
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                        "Student already exists in the system!\n" +
-                        "Name: " + student.getName() + "\n" +
-                        "ID: " + student.getStudentId(),
-                        "Cannot Undo",
-                        JOptionPane.WARNING_MESSAGE);
-                }
-            }
-            updateDataStructureInfo();
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error during undo operation: " + e.getMessage(),
-                "Undo Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Undo error: " + e.getMessage());
-        }
-    }
-    
-    // Method for Process Queue button
-    private void processQueueButtonActionPerformed() {
-        try {
-            if (registrationQueue.isEmpty()) {
-                JOptionPane.showMessageDialog(this, 
-                    "Registration queue is empty!\n" +
-                    "No pending registrations to process.",
-                    "Queue Empty",
-                    JOptionPane.INFORMATION_MESSAGE);
-                return;
-            }
-            
-            Student student = registrationQueue.pollFirst();
-
-            // Check for duplicate ID
-            if (studentMap.containsKey(student.getStudentId())) {
-                JOptionPane.showMessageDialog(this,
-                    "Cannot process student: Duplicate ID found!\n" +
-                    "ID: " + student.getStudentId() + " already exists.",
-                    "Duplicate ID",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-
-            studentList.add(student);
-            studentMap.put(student.getStudentId(), student);
-            
-            // Add fee record
-            double roomFee = getRoomFee(student.getRoomNumber());
-            feeManager.addFeeRecord(new FeeRecord(
-                student.getStudentId(),
-                student.getName(),
-                student.getRoomNumber(),
-                roomFee,
-                "Pending"
-            ));
-            
-            JOptionPane.showMessageDialog(this, 
-                "Student processed from queue:\n" +
-                "Name: " + student.getName() + "\n" +
-                "ID: " + student.getStudentId() + "\n" +
-                "Room: " + student.getRoomNumber() + "\n" +
-                "\nRemaining in queue: " + registrationQueue.size(),
-                "Queue Processed",
-                JOptionPane.INFORMATION_MESSAGE);
-            
-            refreshStudentTable();
-            refreshFeeTable();
-            updateHomeStatistics();
-            updateDataStructureInfo();
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error processing queue: " + e.getMessage(),
-                "Queue Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Queue processing error: " + e.getMessage());
-        }
-    }
-    
-    // Update data structure information
-    private void updateDataStructureInfo() {
-        try {
-            int totalStudents = studentList.size();
-            int totalRooms = roomList.size();
-            int availableRooms = 0;
-            int occupiedRooms = 0;
-            
-            for (Room room : roomList) {
-                if ("Available".equals(room.getStatus())) {
-                    availableRooms++;
-                } else if ("Occupied".equals(room.getStatus())) {
-                    occupiedRooms++;
+                    if (matches) {
+                        model.addRow(new Object[]{
+                            fee.getStudentId(),
+                            fee.getStudentName(),
+                            fee.getRoomId(),
+                            String.format("Rs. %.2f", fee.getAmount()),
+                            fee.getStatus()
+                        });
+                        foundCount++;
+                    }
                 }
             }
             
-            String status = "Queue: " + registrationQueue.size() + 
-                           " | Undo Stack: " + undoStack.size() + 
-                           " | Priority Deque: " + priorityDeque.size() +
-                           " | Students: " + totalStudents +
-                           " | Rooms: " + totalRooms + " (A: " + availableRooms + ", O: " + occupiedRooms + ")";
-            
-            if (statusLabel != null) {
-                statusLabel.setText(status);
+            if (foundCount == 0) {
+                showInfo("No fee records found matching: " + searchText);
             }
-            
-            // Update button texts with counts
-            jButton10.setText("Undo (" + undoStack.size() + ")");
-            
         } catch (Exception e) {
-            logger.severe(() -> "Error updating data structure info: " + e.getMessage());
-        }
-    }
-    
-    // ========== TABLE REFRESH METHODS ==========
-    
-    // Refresh student table
-    public void refreshStudentTable() {
-        try {
-            DefaultTableModel model = (DefaultTableModel) jTable1.getModel();
-            model.setRowCount(0); // Clear table
-            
-            // Add each student to table from studentList
-            for (Student student : studentList) {
-                Object[] row = {
-                    student.getStudentId(),
-                    student.getName(),
-                    student.getContact(),
-                    student.getAddress(),
-                    student.getRoomNumber()
-                };
-                model.addRow(row);
-            }
-            
-            // Update data structure info
-            updateDataStructureInfo();
-            updateHomeStatistics();
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error refreshing table: " + e.getMessage(),
-                "Refresh Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Table refresh error: " + e.getMessage());
-        }
-    }
-    
-    // Refresh room table
-    public void refreshRoomTable() {
-        try {
-            DefaultTableModel model = (DefaultTableModel) jTable2.getModel();
-            model.setRowCount(0); // Clear table
-            
-            for (Room room : roomList) {
-                Object[] row = {
-                    room.getRoomNumber(),
-                    room.getRoomName(),
-                    room.getBlock(),
-                    room.getStudentId() != null ? room.getStudentId() : "N/A",
-                    String.format("Rs. %.2f", room.getFees()),
-                    room.getStatus()
-                };
-                model.addRow(row);
-            }
-            
-            // Update room statistics
-            updateDataStructureInfo();
-            updateHomeStatistics();
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error refreshing room table: " + e.getMessage(),
-                "Refresh Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Room table refresh error: " + e.getMessage());
-        }
-    }
-    
-    // Refresh fee table
-    public void refreshFeeTable() {
-        try {
-            DefaultTableModel model = (DefaultTableModel) jTable3.getModel();
-            model.setRowCount(0); // Clear table
-            
-            List<FeeRecord> feeRecords = feeManager.getAllFeeRecords();
-            for (FeeRecord fee : feeRecords) {
-                Object[] row = {
-                    fee.getStudentId(),
-                    fee.getStudentName(),
-                    fee.getRoomId(),
-                    String.format("Rs. %.2f", fee.getAmount()),
-                    fee.getStatus()
-                };
-                model.addRow(row);
-            }
-            
-            updateHomeStatistics();
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error refreshing fee table: " + e.getMessage(),
-                "Refresh Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe(() -> "Fee table refresh error: " + e.getMessage());
-        }
-    }
-    
-    // ========== SORTING METHODS ==========
-    
-    // Sort by Student ID
-    private void sortByStudentId() {
-        try {
-            if (studentList.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "No students to sort!",
-                    "Empty List",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            
-            // Convert to ArrayList for sorting
-            List<Student> students = new ArrayList<>(studentList);
-            
-            // Use BubbleSort class
-            BubbleSort.bubbleSortByStudentId(students);
-            
-            // Update the LinkedList
-            studentList.clear();
-            studentList.addAll(students);
-            
-            refreshStudentTable();
-            
-            JOptionPane.showMessageDialog(this,
-                "Students sorted by Student ID!\nTotal: " + studentList.size(),
-                "Sort Complete",
-                JOptionPane.INFORMATION_MESSAGE);
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error during sorting: " + e.getMessage(),
-                "Sort Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Sort error: " + e.getMessage());
-        }
-    }
-    
-    // Sort by Room Number
-    private void sortByRoomNumber() {
-        try {
-            if (studentList.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                    "No students to sort!",
-                    "Empty List",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            
-            // Convert to ArrayList for sorting
-            List<Student> students = new ArrayList<>(studentList);
-            
-            // Use BubbleSort class
-            BubbleSort.bubbleSortByRoomNumber(students);
-            
-            // Update the LinkedList
-            studentList.clear();
-            studentList.addAll(students);
-            
-            refreshStudentTable();
-            
-            JOptionPane.showMessageDialog(this,
-                "Students sorted by Room Number!\nTotal: " + studentList.size(),
-                "Sort Complete",
-                JOptionPane.INFORMATION_MESSAGE);
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error during sorting: " + e.getMessage(),
-                "Sort Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Sort error: " + e.getMessage());
-        }
-    }
-    
-    private void sortRoomsById() {
-        try {
-            Collections.sort(roomList, new Comparator<Room>() {
-                @Override
-                public int compare(Room r1, Room r2) {
-                    return r1.getRoomNumber().compareTo(r2.getRoomNumber());
-                }
-            });
-            
-            refreshRoomTable();
-            
-            JOptionPane.showMessageDialog(this,
-                "Rooms sorted by Room ID!",
-                "Sort Complete",
-                JOptionPane.INFORMATION_MESSAGE);
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error sorting rooms: " + e.getMessage(),
-                "Sort Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Sort rooms error: " + e.getMessage());
-        }
-    }
-    
-    private void sortRoomsByType() {
-        try {
-            Collections.sort(roomList, new Comparator<Room>() {
-                @Override
-                public int compare(Room r1, Room r2) {
-                    return r1.getRoomName().compareTo(r2.getRoomName());
-                }
-            });
-            
-            refreshRoomTable();
-            
-            JOptionPane.showMessageDialog(this,
-                "Rooms sorted by Room Type!",
-                "Sort Complete",
-                JOptionPane.INFORMATION_MESSAGE);
-            
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error sorting rooms: " + e.getMessage(),
-                "Sort Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Sort rooms error: " + e.getMessage());
+            System.err.println("Error searching fees: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error searching fee records: " + e.getMessage());
         }
     }
     
     private void sortFeesByRoomId() {
         try {
-            feeManager.sortByRoomId();
+            List<FeeRecord> fees = controller.getAllFeeRecords();
+            if (fees == null || fees.size() <= 1) return;
+            
+            // Bubble sort by room ID
+            for (int i = 0; i < fees.size() - 1; i++) {
+                for (int j = 0; j < fees.size() - i - 1; j++) {
+                    String room1 = fees.get(j).getRoomId();
+                    String room2 = fees.get(j + 1).getRoomId();
+                    
+                    if (room1 != null && room2 != null && room1.compareTo(room2) > 0) {
+                        FeeRecord temp = fees.get(j);
+                        fees.set(j, fees.get(j + 1));
+                        fees.set(j + 1, temp);
+                    }
+                }
+            }
             refreshFeeTable();
-            
-            JOptionPane.showMessageDialog(this,
-                "Fees sorted by Room ID!",
-                "Sort Complete",
-                JOptionPane.INFORMATION_MESSAGE);
-            
+            showInfo("Fees sorted by room ID");
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error sorting fees: " + e.getMessage(),
-                "Sort Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Sort fees error: " + e.getMessage());
+            System.err.println("Error sorting fees by room ID: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error sorting fees: " + e.getMessage());
         }
     }
     
     private void sortFeesByStatus() {
         try {
-            feeManager.sortByStatus();
+            List<FeeRecord> fees = controller.getAllFeeRecords();
+            if (fees == null || fees.size() <= 1) return;
+            
+            // Bubble sort by status
+            for (int i = 0; i < fees.size() - 1; i++) {
+                for (int j = 0; j < fees.size() - i - 1; j++) {
+                    String status1 = fees.get(j).getStatus();
+                    String status2 = fees.get(j + 1).getStatus();
+                    
+                    if (status1 != null && status2 != null && status1.compareTo(status2) > 0) {
+                        FeeRecord temp = fees.get(j);
+                        fees.set(j, fees.get(j + 1));
+                        fees.set(j + 1, temp);
+                    }
+                }
+            }
             refreshFeeTable();
-            
-            JOptionPane.showMessageDialog(this,
-                "Fees sorted by Status!",
-                "Sort Complete",
-                JOptionPane.INFORMATION_MESSAGE);
-            
+            showInfo("Fees sorted by status");
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error sorting fees: " + e.getMessage(),
-                "Sort Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Sort fees error: " + e.getMessage());
+            System.err.println("Error sorting fees by status: " + e.getMessage());
+            e.printStackTrace();
+            showError("Error sorting fees: " + e.getMessage());
         }
     }
     
-    // ========== UTILITY METHODS ==========
+    // ====================== UTILITY METHODS ======================
     
-    private void clearRoomForm() {
-        jTextField2.setText("");
-        jTextField3.setText("");
-        jTextField4.setText("");
-        jComboBox1.setSelectedIndex(0);
-        jComboBox2.setSelectedIndex(0);
-        jComboBox3.setSelectedIndex(0);
+    private void logout() {
+        try {
+            int confirm = JOptionPane.showConfirmDialog(this,
+                "Are you sure you want to log out?",
+                "Confirm Logout",
+                JOptionPane.YES_NO_OPTION);
+            
+            if (confirm == JOptionPane.YES_OPTION) {
+                dispose();
+                new HomePage().setVisible(true);
+            }
+        } catch (Exception e) {
+            System.err.println("Error during logout: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
     
-    private void clearFeeForm() {
-        jTextField6.setText("");
-        jTextField7.setText("");
-        jTextField8.setText("");
-        jTextField9.setText("");
-        jComboBox6.setSelectedIndex(0);
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
     }
     
-    // ========== GETTER METHODS ==========
-    
-    public List<Room> getRooms() {
-        return roomList;
+    private void showWarning(String message) {
+        JOptionPane.showMessageDialog(this, message, "Warning", JOptionPane.WARNING_MESSAGE);
     }
     
-    public List<Student> getStudents() {
-        return studentList;
+    private void showInfo(String message) {
+        JOptionPane.showMessageDialog(this, message, "Info", JOptionPane.INFORMATION_MESSAGE);
     }
     
-    public FeeManager getFeeManager() {
-        return feeManager;
+    private void showInfo(String message, String title) {
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.INFORMATION_MESSAGE);
     }
     
-    public HashMap<String, Student> getStudentMap() {
-        return studentMap;
+    private void showSuccess(String message) {
+        JOptionPane.showMessageDialog(this, message, "Success", JOptionPane.INFORMATION_MESSAGE);
     }
+    
+    // ====================== QUEUE METHODS ======================
+    
+    private void addToStudentQueue(Student student, String action) {
+        if (student == null) return;
+        
+        if (studentUpdateQueue.size() >= 5) {
+            studentUpdateQueue.removeFirst();
+        }
+        studentUpdateQueue.add(student);
+        
+        System.out.println("Student added to queue: " + student.getName() + " - Action: " + action);
+    }
+
+    private void addToRoomQueue(Room room, String action) {
+        if (room == null) return;
+        
+        if (roomUpdateQueue.size() >= 5) {
+            roomUpdateQueue.removeFirst();
+        }
+        roomUpdateQueue.add(room);
+        
+        System.out.println("Room added to queue: " + room.getRoomNumber() + " - Action: " + action);
+    }
+    
+    // ====================== INNER CLASSES ======================
+    
+    private class PaymentRequest {
+        private String studentId;
+        private String studentName;
+        private double amount;
+        private String roomId;
+        
+        public PaymentRequest(String studentId, String studentName, double amount, String roomId) {
+            this.studentId = studentId;
+            this.studentName = studentName;
+            this.amount = amount;
+            this.roomId = roomId;
+        }
+        
+        public String getStudentId() { return studentId; }
+        public String getStudentName() { return studentName; }
+        public double getAmount() { return amount; }
+        public String getRoomId() { return roomId; }
+    }
+    
+    public Controller getController() {
+        return controller;
+    }
+    
+    // Debug method to check controller state
+    private void debugControllerState() {
+        System.out.println("\n=== DEBUG CONTROLLER STATE ===");
+        System.out.println("Controller: " + (controller != null ? "Initialized" : "NULL"));
+        
+        if (controller != null) {
+            List<Student> students = controller.getAllStudents();
+            System.out.println("Total Students: " + (students != null ? students.size() : 0));
+            
+            List<Room> rooms = controller.getAllRooms();
+            System.out.println("Total Rooms: " + (rooms != null ? rooms.size() : 0));
+            
+            if (controller.getFeeManager() != null) {
+                List<FeeRecord> fees = controller.getAllFeeRecords();
+                System.out.println("Total Fee Records: " + (fees != null ? fees.size() : 0));
+            } else {
+                System.out.println("Fee Manager: NULL");
+            }
+        }
+        System.out.println("=============================\n");
+    }
+    
    
-    
+
    @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -1584,8 +1481,6 @@ public class AdminDashboard extends javax.swing.JFrame {
         jButton11 = new javax.swing.JButton();
         jButton12 = new javax.swing.JButton();
         jPanel2 = new javax.swing.JPanel();
-        jPanel5 = new javax.swing.JPanel();
-        jLabel6 = new javax.swing.JLabel();
         jPanel4 = new javax.swing.JPanel();
         jLabel1 = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
@@ -1653,6 +1548,29 @@ public class AdminDashboard extends javax.swing.JFrame {
         jButton26 = new javax.swing.JButton();
         jButton27 = new javax.swing.JButton();
         jButton28 = new javax.swing.JButton();
+        jPanel5 = new javax.swing.JPanel();
+        jLabel6 = new javax.swing.JLabel();
+        jLabel23 = new javax.swing.JLabel();
+        jLabel24 = new javax.swing.JLabel();
+        jLabel25 = new javax.swing.JLabel();
+        jLabel26 = new javax.swing.JLabel();
+        jLabel27 = new javax.swing.JLabel();
+        jLabel28 = new javax.swing.JLabel();
+        jTextField11 = new javax.swing.JTextField();
+        jTextField12 = new javax.swing.JTextField();
+        jTextField13 = new javax.swing.JTextField();
+        jTextField14 = new javax.swing.JTextField();
+        jTextField15 = new javax.swing.JTextField();
+        jTextField17 = new javax.swing.JTextField();
+        jLabel29 = new javax.swing.JLabel();
+        jSeparator1 = new javax.swing.JSeparator();
+        jLabel30 = new javax.swing.JLabel();
+        jScrollPane4 = new javax.swing.JScrollPane();
+        jTable4 = new javax.swing.JTable();
+        jLabel31 = new javax.swing.JLabel();
+        jScrollPane5 = new javax.swing.JScrollPane();
+        jTable5 = new javax.swing.JTable();
+        jSeparator2 = new javax.swing.JSeparator();
 
         popupMenu1.setLabel("popupMenu1");
 
@@ -1727,15 +1645,15 @@ public class AdminDashboard extends javax.swing.JFrame {
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 225, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jPanel1Layout.createSequentialGroup()
-                        .addContainerGap()
-                        .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                        .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addGroup(jPanel1Layout.createSequentialGroup()
-                                .addComponent(jButton3, javax.swing.GroupLayout.PREFERRED_SIZE, 115, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(140, 140, 140))
-                            .addComponent(jButton11, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(jButton1, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(jButton2, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(jButton12, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                                .addContainerGap()
+                                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                                    .addComponent(jButton11, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                    .addComponent(jButton1, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                    .addComponent(jButton2, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                    .addComponent(jButton12, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                            .addComponent(jButton3, javax.swing.GroupLayout.PREFERRED_SIZE, 115, javax.swing.GroupLayout.PREFERRED_SIZE))
                         .addGap(0, 0, Short.MAX_VALUE)))
                 .addContainerGap())
         );
@@ -1759,39 +1677,15 @@ public class AdminDashboard extends javax.swing.JFrame {
                 .addComponent(jButton12, javax.swing.GroupLayout.PREFERRED_SIZE, 54, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(jButton3)
-                .addContainerGap())
+                .addGap(125, 125, 125))
         );
 
         jPanel2.setBackground(new java.awt.Color(204, 204, 204));
         jPanel2.setLayout(new java.awt.CardLayout());
 
-        jPanel5.setBackground(new java.awt.Color(255, 204, 255));
-
-        jLabel6.setFont(new java.awt.Font("Segoe UI Black", 1, 14)); // NOI18N
-        jLabel6.setText("DASHBOARD OVERVIEW");
-
-        javax.swing.GroupLayout jPanel5Layout = new javax.swing.GroupLayout(jPanel5);
-        jPanel5.setLayout(jPanel5Layout);
-        jPanel5Layout.setHorizontalGroup(
-            jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel5Layout.createSequentialGroup()
-                .addGap(234, 234, 234)
-                .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 199, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(523, Short.MAX_VALUE))
-        );
-        jPanel5Layout.setVerticalGroup(
-            jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(jPanel5Layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(jLabel6)
-                .addContainerGap(714, Short.MAX_VALUE))
-        );
-
-        jPanel2.add(jPanel5, "card4");
-
         jPanel4.setBackground(new java.awt.Color(255, 204, 255));
 
-        jLabel1.setFont(new java.awt.Font("Segoe UI Black", 1, 14)); // NOI18N
+        jLabel1.setFont(new java.awt.Font("Segoe UI Black", 1, 18)); // NOI18N
         jLabel1.setText("STUDENT MANAGEMENT DASHBOARD");
 
         jTable1.setModel(new javax.swing.table.DefaultTableModel(
@@ -1901,7 +1795,7 @@ public class AdminDashboard extends javax.swing.JFrame {
             jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel4Layout.createSequentialGroup()
                 .addGap(189, 189, 189)
-                .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 371, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 380, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(jTextField1, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1912,7 +1806,7 @@ public class AdminDashboard extends javax.swing.JFrame {
                 .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel4Layout.createSequentialGroup()
                         .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                            .addComponent(jButton5, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, 194, Short.MAX_VALUE)
+                            .addComponent(jButton5, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, 249, Short.MAX_VALUE)
                             .addComponent(jButton7, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                             .addComponent(jButton4, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                         .addGap(18, 18, 18)
@@ -1964,14 +1858,14 @@ public class AdminDashboard extends javax.swing.JFrame {
                             .addComponent(jComboBox5, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jButton7)
-                .addContainerGap(376, Short.MAX_VALUE))
+                .addContainerGap(527, Short.MAX_VALUE))
         );
 
         jPanel2.add(jPanel4, "card3");
 
         jPanel3.setBackground(new java.awt.Color(255, 204, 255));
 
-        jLabel2.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel2.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel2.setText("ROOM MANAGEMENT DASHBOARD");
 
         jTable2.setModel(new javax.swing.table.DefaultTableModel(
@@ -2069,9 +1963,19 @@ public class AdminDashboard extends javax.swing.JFrame {
 
         jButton17.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton17.setText("Room ID");
+        jButton17.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton17ActionPerformed(evt);
+            }
+        });
 
         jButton18.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton18.setText("Room Type");
+        jButton18.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton18ActionPerformed(evt);
+            }
+        });
 
         jLabel15.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jLabel15.setText("Room List:");
@@ -2080,9 +1984,19 @@ public class AdminDashboard extends javax.swing.JFrame {
 
         jButton19.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton19.setText("Add Room");
+        jButton19.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton19ActionPerformed(evt);
+            }
+        });
 
         jButton20.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton20.setText("Update Room");
+        jButton20.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton20ActionPerformed(evt);
+            }
+        });
 
         jButton21.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton21.setText("Remove Room");
@@ -2129,7 +2043,7 @@ public class AdminDashboard extends javax.swing.JFrame {
                                 .addComponent(jButton17)
                                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                                 .addComponent(jButton18)))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 16, Short.MAX_VALUE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 69, Short.MAX_VALUE)
                         .addComponent(jTextField5, javax.swing.GroupLayout.PREFERRED_SIZE, 152, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                         .addComponent(jButton15)
@@ -2203,14 +2117,14 @@ public class AdminDashboard extends javax.swing.JFrame {
                     .addComponent(jButton20))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jButton21)
-                .addContainerGap(196, Short.MAX_VALUE))
+                .addContainerGap(347, Short.MAX_VALUE))
         );
 
         jPanel2.add(jPanel3, "card2");
 
         jPanel6.setBackground(new java.awt.Color(255, 204, 255));
 
-        jLabel7.setFont(new java.awt.Font("Segoe UI Black", 1, 14)); // NOI18N
+        jLabel7.setFont(new java.awt.Font("Segoe UI Black", 1, 18)); // NOI18N
         jLabel7.setText("FEE STRUCTURE MANAGEMENT");
 
         jTable3.setModel(new javax.swing.table.DefaultTableModel(
@@ -2280,14 +2194,29 @@ public class AdminDashboard extends javax.swing.JFrame {
 
         jButton23.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton23.setText("Total Paid Amount");
+        jButton23.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton23ActionPerformed(evt);
+            }
+        });
 
         jButton24.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton24.setText("Pending Amount");
+        jButton24.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton24ActionPerformed(evt);
+            }
+        });
 
         jLabel22.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel22.setText("Fee Records");
 
         jButton25.setText("Search");
+        jButton25.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton25ActionPerformed(evt);
+            }
+        });
 
         jTextField10.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -2308,6 +2237,11 @@ public class AdminDashboard extends javax.swing.JFrame {
 
         jButton28.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jButton28.setText("Status");
+        jButton28.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton28ActionPerformed(evt);
+            }
+        });
 
         javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
         jPanel6.setLayout(jPanel6Layout);
@@ -2315,9 +2249,6 @@ public class AdminDashboard extends javax.swing.JFrame {
             jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel6Layout.createSequentialGroup()
                 .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(jPanel6Layout.createSequentialGroup()
-                        .addGap(266, 266, 266)
-                        .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 259, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jPanel6Layout.createSequentialGroup()
                         .addGap(40, 40, 40)
                         .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -2351,8 +2282,11 @@ public class AdminDashboard extends javax.swing.JFrame {
                         .addGroup(jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                             .addComponent(jButton23, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                             .addComponent(jButton22, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(jButton24, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))))
-                .addContainerGap(240, Short.MAX_VALUE))
+                            .addComponent(jButton24, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                    .addGroup(jPanel6Layout.createSequentialGroup()
+                        .addGap(266, 266, 266)
+                        .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 324, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addContainerGap(293, Short.MAX_VALUE))
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel6Layout.createSequentialGroup()
                 .addGap(0, 0, Short.MAX_VALUE)
                 .addComponent(jTextField10, javax.swing.GroupLayout.PREFERRED_SIZE, 133, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -2404,10 +2338,230 @@ public class AdminDashboard extends javax.swing.JFrame {
                 .addComponent(jButton23)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jButton24)
-                .addContainerGap(153, Short.MAX_VALUE))
+                .addContainerGap(299, Short.MAX_VALUE))
         );
 
         jPanel2.add(jPanel6, "card5");
+
+        jPanel5.setBackground(new java.awt.Color(255, 204, 255));
+
+        jLabel6.setFont(new java.awt.Font("Segoe UI Black", 1, 18)); // NOI18N
+        jLabel6.setText("DASHBOARD OVERVIEW");
+
+        jLabel23.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel23.setText("Total Rooms");
+
+        jLabel24.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel24.setText("Total Rooms");
+
+        jLabel25.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel25.setText("Available Rooms");
+
+        jLabel26.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel26.setText("Occupied Rooms");
+
+        jLabel27.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel27.setText("Total Revenue");
+
+        jLabel28.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel28.setText("Pending Fees");
+
+        jTextField11.setBackground(new java.awt.Color(204, 255, 255));
+        jTextField11.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField11ActionPerformed(evt);
+            }
+        });
+
+        jTextField12.setBackground(new java.awt.Color(204, 204, 255));
+        jTextField12.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField12ActionPerformed(evt);
+            }
+        });
+
+        jTextField13.setBackground(new java.awt.Color(204, 255, 255));
+
+        jTextField14.setBackground(new java.awt.Color(255, 255, 204));
+        jTextField14.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField14ActionPerformed(evt);
+            }
+        });
+
+        jTextField15.setBackground(new java.awt.Color(204, 204, 255));
+        jTextField15.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField15ActionPerformed(evt);
+            }
+        });
+
+        jTextField17.setBackground(new java.awt.Color(255, 255, 204));
+
+        jLabel29.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel29.setForeground(new java.awt.Color(0, 102, 102));
+        jLabel29.setText("Welcome Administrator !!!");
+
+        jSeparator1.setForeground(new java.awt.Color(0, 0, 0));
+
+        jLabel30.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel30.setText("ROOMS INFORMATION");
+
+        jTable4.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null, null, null},
+                {null, null, null, null, null, null},
+                {null, null, null, null, null, null},
+                {null, null, null, null, null, null}
+            },
+            new String [] {
+                "Room ID", "Room Name", "Room Type", "Student ID", "Room Charge", "Status"
+            }
+        ) {
+            Class[] types = new Class [] {
+                java.lang.Integer.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class, java.lang.Object.class
+            };
+
+            public Class getColumnClass(int columnIndex) {
+                return types [columnIndex];
+            }
+        });
+        jTable4.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                jTable4MouseClicked(evt);
+            }
+        });
+        jScrollPane4.setViewportView(jTable4);
+        if (jTable4.getColumnModel().getColumnCount() > 0) {
+            jTable4.getColumnModel().getColumn(0).setResizable(false);
+            jTable4.getColumnModel().getColumn(1).setResizable(false);
+            jTable4.getColumnModel().getColumn(2).setResizable(false);
+            jTable4.getColumnModel().getColumn(3).setResizable(false);
+        }
+
+        jLabel31.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel31.setText("STUDENTS INFORMATIONS");
+
+        jTable5.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null}
+            },
+            new String [] {
+                "Student ID", "Name", "Contact", "Address", "Room Number"
+            }
+        ) {
+            Class[] types = new Class [] {
+                java.lang.Integer.class, java.lang.String.class, java.lang.String.class, java.lang.String.class, java.lang.String.class
+            };
+
+            public Class getColumnClass(int columnIndex) {
+                return types [columnIndex];
+            }
+        });
+        jScrollPane5.setViewportView(jTable5);
+
+        jSeparator2.setBackground(new java.awt.Color(0, 0, 0));
+        jSeparator2.setForeground(new java.awt.Color(0, 0, 0));
+
+        javax.swing.GroupLayout jPanel5Layout = new javax.swing.GroupLayout(jPanel5);
+        jPanel5.setLayout(jPanel5Layout);
+        jPanel5Layout.setHorizontalGroup(
+            jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(jPanel5Layout.createSequentialGroup()
+                .addGap(28, 28, 28)
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jTextField11, javax.swing.GroupLayout.PREFERRED_SIZE, 137, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jLabel23, javax.swing.GroupLayout.PREFERRED_SIZE, 87, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(26, 26, 26)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jLabel24)
+                            .addComponent(jTextField12, javax.swing.GroupLayout.PREFERRED_SIZE, 138, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(25, 25, 25)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jLabel25, javax.swing.GroupLayout.PREFERRED_SIZE, 128, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jTextField13, javax.swing.GroupLayout.PREFERRED_SIZE, 121, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(18, 18, 18)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jLabel26, javax.swing.GroupLayout.PREFERRED_SIZE, 142, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jTextField14, javax.swing.GroupLayout.PREFERRED_SIZE, 152, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addComponent(jLabel29, javax.swing.GroupLayout.PREFERRED_SIZE, 303, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(10, 10, 10)))
+                .addGap(28, 28, 28)
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jLabel27, javax.swing.GroupLayout.PREFERRED_SIZE, 94, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextField15, javax.swing.GroupLayout.PREFERRED_SIZE, 143, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jLabel28, javax.swing.GroupLayout.PREFERRED_SIZE, 90, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextField17, javax.swing.GroupLayout.PREFERRED_SIZE, 128, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(34, 34, 34))
+            .addGroup(jPanel5Layout.createSequentialGroup()
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addContainerGap()
+                        .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, 979, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jPanel5Layout.createSequentialGroup()
+                        .addGap(26, 26, 26)
+                        .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jScrollPane4, javax.swing.GroupLayout.PREFERRED_SIZE, 692, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jLabel30, javax.swing.GroupLayout.PREFERRED_SIZE, 221, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jLabel31, javax.swing.GroupLayout.PREFERRED_SIZE, 228, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(jScrollPane5, javax.swing.GroupLayout.PREFERRED_SIZE, 694, javax.swing.GroupLayout.PREFERRED_SIZE))))
+                .addGap(0, 0, Short.MAX_VALUE))
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel5Layout.createSequentialGroup()
+                .addContainerGap()
+                .addComponent(jSeparator2)
+                .addContainerGap())
+            .addGroup(jPanel5Layout.createSequentialGroup()
+                .addGap(349, 349, 349)
+                .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 256, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+        );
+        jPanel5Layout.setVerticalGroup(
+            jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(jPanel5Layout.createSequentialGroup()
+                .addContainerGap()
+                .addComponent(jLabel6)
+                .addGap(18, 18, 18)
+                .addComponent(jLabel29)
+                .addGap(37, 37, 37)
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel23)
+                    .addComponent(jLabel24)
+                    .addComponent(jLabel25)
+                    .addComponent(jLabel26)
+                    .addComponent(jLabel27)
+                    .addComponent(jLabel28))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addGroup(jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jTextField11, javax.swing.GroupLayout.PREFERRED_SIZE, 56, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextField12, javax.swing.GroupLayout.PREFERRED_SIZE, 56, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextField13, javax.swing.GroupLayout.PREFERRED_SIZE, 56, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextField14, javax.swing.GroupLayout.PREFERRED_SIZE, 63, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextField15, javax.swing.GroupLayout.PREFERRED_SIZE, 63, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jTextField17, javax.swing.GroupLayout.PREFERRED_SIZE, 63, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(18, 18, 18)
+                .addComponent(jLabel31)
+                .addGap(12, 12, 12)
+                .addComponent(jScrollPane5, javax.swing.GroupLayout.PREFERRED_SIZE, 184, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(jSeparator2, javax.swing.GroupLayout.PREFERRED_SIZE, 10, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(4, 4, 4)
+                .addComponent(jLabel30)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(jScrollPane4, javax.swing.GroupLayout.PREFERRED_SIZE, 173, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+        );
+
+        jPanel2.add(jPanel5, "card4");
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
@@ -2428,227 +2582,36 @@ public class AdminDashboard extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
-          int confirm = JOptionPane.showConfirmDialog(this,
-            "Are you sure you want to log out?",
-            "Confirm Logout",
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.QUESTION_MESSAGE);
-        
-        if (confirm == JOptionPane.YES_OPTION) {
-            HomePage j = new HomePage();
-            j.setVisible(true);
-            dispose();
-        }
+           logout();
     }//GEN-LAST:event_jButton3ActionPerformed
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
-       jPanel2.removeAll();
-        jPanel2.add(jPanel4);
-        jPanel2.repaint();
-        jPanel2.revalidate();
-        refreshStudentTable();
-        updateDataStructureInfo();
+       showStudentManagementPanel();
       
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
-        jPanel2.removeAll();
-        jPanel2.add(jPanel3);
-        jPanel2.repaint();
-        jPanel2.revalidate();
-        refreshRoomTable();
+      showRoomManagementPanel();
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jButton5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton5ActionPerformed
-     try {
-            // Get selected row from table
-            int selectedRow = jTable1.getSelectedRow();
-            
-            if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(this,
-                    "Please select a student from the table to update!",
-                    "No Selection",
-                    JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            // Get current values
-            String studentId = jTable1.getValueAt(selectedRow, 0).toString();
-            String currentName = (String) jTable1.getValueAt(selectedRow, 1);
-            String currentContact = (String) jTable1.getValueAt(selectedRow, 2);
-            String currentAddress = (String) jTable1.getValueAt(selectedRow, 3);
-            String currentRoom = jTable1.getValueAt(selectedRow, 4).toString();
-            // Create update form
-            javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.GridLayout(5, 2, 5, 5));
-            javax.swing.JTextField nameField = new javax.swing.JTextField(currentName);
-            javax.swing.JTextField contactField = new javax.swing.JTextField(currentContact);
-            javax.swing.JTextField addressField = new javax.swing.JTextField(currentAddress);
-            javax.swing.JTextField roomField = new javax.swing.JTextField(currentRoom);
-            panel.add(new javax.swing.JLabel("Name:"));
-            panel.add(nameField);
-            panel.add(new javax.swing.JLabel("Contact:"));
-            panel.add(contactField);
-            panel.add(new javax.swing.JLabel("Address:"));
-            panel.add(addressField);
-            panel.add(new javax.swing.JLabel("Room Number:"));
-            panel.add(roomField);
-            
-            int result = JOptionPane.showConfirmDialog(this, panel,
-                "Update Student ID: " + studentId,
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE);
-
-            if (result == JOptionPane.OK_OPTION) {
-                String newName = nameField.getText().trim();
-                String newContact = contactField.getText().trim();
-              String newAddress = addressField.getText().trim();
-                String newRoom = roomField.getText().trim();
-                
-                // Validation
-                if (newName.isEmpty() || newContact.isEmpty() || newAddress.isEmpty() || newRoom.isEmpty()) {
-                    JOptionPane.showMessageDialog(this,
-                        "All fields must be filled!",
-                        "Validation Error",
-                        JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-                // Find and update student in LinkedList
-                for (Student student : studentList) {
-                    if (student.getStudentId().equals(studentId)) {
-                        student.setName(newName);
-                        student.setContact(newContact);
-                        student.setAddress(newAddress);
-                        student.setRoomNumber(newRoom);
-                        break;
-                    }
-                }
-                 // Update in controller
-                boolean success = controller.updateStudent(studentId, newName, newContact, newAddress, newRoom);
-                
-                if (success) {
-                    JOptionPane.showMessageDialog(this,
-                        "Student updated successfully!\n" +
-                        "ID: " + studentId + "\n" +
-                        "Name: " + newName + "\n" +
-                        "Room: " + newRoom,
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
-                    refreshStudentTable();
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                        "Failed to update student!",
-                        "Error",
-
-JOptionPane.ERROR_MESSAGE);
-                }
-            }
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error updating student: " + e.getMessage(),
-                "Update Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Update error: " + e.getMessage());
-        }                                              
-           
+       updateStudentActionPerformed();     
     }//GEN-LAST:event_jButton5ActionPerformed
 
     private void jButton4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton4ActionPerformed
-         StudentDetailsForm form = new StudentDetailsForm(this);
-        form.setVisible(true);
-        
-        // Add window listener to refresh table when form closes
-        form.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override
-            public void windowClosed(java.awt.event.WindowEvent e) {
-                // Refresh the table when StudentDetailsForm closes
-                refreshStudentTable();
-            }
-        });                                           
+ addStudentActionPerformed();
     }//GEN-LAST:event_jButton4ActionPerformed
 
     private void jButton7ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton7ActionPerformed
-try {
-            // Create a dialog for student ID input
-            String studentIdStr = JOptionPane.showInputDialog(this,
-                "Enter Student ID to delete:",
-                "Delete Student",
-                JOptionPane.QUESTION_MESSAGE);
-            
-            if (studentIdStr != null && !studentIdStr.trim().isEmpty()) {
-                // Find student in LinkedList
-                Student studentToDelete = null;
-                for (Student student : studentList) {
-                    if (student.getStudentId().equals(studentIdStr)) {
-                        studentToDelete = student;
-                        break;
-
-}
-                }
-                
-                if (studentToDelete == null) {
-                    JOptionPane.showMessageDialog(this,
-                        "Student ID " + studentIdStr + " not found!",
-                        "Not Found",
-                        JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-                
-                int confirm = JOptionPane.showConfirmDialog(this,
-                    "Are you sure you want to delete student?\n" +
-                    "ID: " + studentToDelete.getStudentId() + "\n" +
-                    "Name: " + studentToDelete.getName(),
-
-"Confirm Delete",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.WARNING_MESSAGE);
-                    
-                if (confirm == JOptionPane.YES_OPTION) {
-                    // Push to undo stack before deleting
-                    pushToUndoStack(studentToDelete);
-                    
-                    // Remove from LinkedList
-                    studentList.remove(studentToDelete);
-                    
-                    // Delete from controller
-                    boolean success = controller.deleteStudent(studentIdStr);
-                    if (success) {
-
-                        JOptionPane.showMessageDialog(this,
-
-
-                            "Student deleted successfully!\n" +
-                            "Name: " + studentToDelete.getName() + "\n" +
-                            "Undo available (" + undoStack.size() + " operations in stack)",
-
- "Success",
-                            JOptionPane.INFORMATION_MESSAGE);
-                        refreshStudentTable();
-                    } else {
-                        JOptionPane.showMessageDialog(this,
-                            "Failed to delete student from controller!",
-                            "Error",
-                            JOptionPane.ERROR_MESSAGE);
-                    }
-
-}
-            }
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this,
-                "Error deleting student: " + e.getMessage(),
-                "Delete Error",
-                JOptionPane.ERROR_MESSAGE);
-            logger.severe("Delete error: " + e.getMessage());
-        }
-                              
-            
-            
+        deleteStudentActionPerformed();     
     }//GEN-LAST:event_jButton7ActionPerformed
 
     private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
-                searchStudent();
+              searchStudent();
     }//GEN-LAST:event_jTextField1ActionPerformed
 
     private void jButton8ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton8ActionPerformed
-        sortByStudentId();
+             sortByStudentId();
     }//GEN-LAST:event_jButton8ActionPerformed
 
     private void jButton9ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton9ActionPerformed
@@ -2657,23 +2620,14 @@ try {
     }//GEN-LAST:event_jButton9ActionPerformed
 
     private void jButton10ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton10ActionPerformed
-        undoButtonActionPerformed(evt);    
-    }//GEN-LAST:event_jButton10ActionPerformed
+        undoButtonActionPerformed();    }//GEN-LAST:event_jButton10ActionPerformed
 
     private void jButton11ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton11ActionPerformed
-      jPanel2.removeAll();
-        jPanel2.add(jPanel5);
-        jPanel2.repaint();
-        jPanel2.revalidate();
-        updateHomeStatistics();
+        showHomePanel();
     }//GEN-LAST:event_jButton11ActionPerformed
 
     private void jButton12ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton12ActionPerformed
-      jPanel2.removeAll();
-        jPanel2.add(jPanel6);
-        jPanel2.repaint();
-        jPanel2.revalidate();
-        refreshFeeTable();    //TODO add your handling code here:
+     showFeeManagementPanel();
     }//GEN-LAST:event_jButton12ActionPerformed
 
     private void jTextField3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField3ActionPerformed
@@ -2685,36 +2639,16 @@ try {
     }//GEN-LAST:event_jTextField4ActionPerformed
 
     private void jButton14ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton14ActionPerformed
-        jPanel2.removeAll();
-        jPanel2.add(jPanel4);
-        jPanel2.repaint();
-        jPanel2.revalidate();
-        refreshStudentTable();
-        updateDataStructureInfo();
-// TODO add your handling code here:
+       markMaintenanceActionPerformed();
     }//GEN-LAST:event_jButton14ActionPerformed
 
     private void jButton13ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton13ActionPerformed
-        // TODO add your handling code here:
-        jPanel2.removeAll();
-        jPanel2.add(jPanel3);
-        jPanel2.repaint();
-        jPanel2.revalidate();
-        refreshRoomTable();
+               allocateRoomActionPerformed();
+
     }//GEN-LAST:event_jButton13ActionPerformed
 
     private void jButton15ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton15ActionPerformed
-       int confirm = JOptionPane.showConfirmDialog(this,
-            "Are you sure you want to log out?",
-            "Confirm Logout",
-            JOptionPane.YES_NO_OPTION,
-            JOptionPane.QUESTION_MESSAGE);
-        
-        if (confirm == JOptionPane.YES_OPTION) {
-            HomePage j = new HomePage();
-            j.setVisible(true);
-            dispose();
-        }        
+       searchRoomActionPerformed();
     }//GEN-LAST:event_jButton15ActionPerformed
 
     private void jTextField6ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField6ActionPerformed
@@ -2726,15 +2660,14 @@ try {
     }//GEN-LAST:event_jTextField9ActionPerformed
 
     private void jButton22ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton22ActionPerformed
-        markMaintenanceActionPerformed(evt);
-    }//GEN-LAST:event_jButton22ActionPerformed
+        recordPaymentActionPerformed();    }//GEN-LAST:event_jButton22ActionPerformed
 
     private void jTextField10ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField10ActionPerformed
-        // TODO add your handling code here:
+        searchFeeActionPerformed();
     }//GEN-LAST:event_jTextField10ActionPerformed
 
     private void jButton27ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton27ActionPerformed
-        allocateRoomActionPerformed(evt);
+        sortFeesByRoomId();
     }//GEN-LAST:event_jButton27ActionPerformed
 
     private void jComboBox5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jComboBox5ActionPerformed
@@ -2742,11 +2675,63 @@ try {
     }//GEN-LAST:event_jComboBox5ActionPerformed
 
     private void jButton6ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton6ActionPerformed
-        // TODO add your handling code here:
+        searchStudent();
     }//GEN-LAST:event_jButton6ActionPerformed
- /**
-     * @param args the command line arguments
-     */
+
+    private void jTextField11ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField11ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField11ActionPerformed
+
+    private void jTextField12ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField12ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField12ActionPerformed
+
+    private void jTextField15ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField15ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField15ActionPerformed
+
+    private void jButton23ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton23ActionPerformed
+showTotalPaidAmount();
+    }//GEN-LAST:event_jButton23ActionPerformed
+
+    private void jButton24ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton24ActionPerformed
+showPendingAmount();
+    }//GEN-LAST:event_jButton24ActionPerformed
+
+    private void jButton28ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton28ActionPerformed
+sortFeesByStatus();
+    }//GEN-LAST:event_jButton28ActionPerformed
+
+    private void jButton25ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton25ActionPerformed
+        searchFeeActionPerformed();
+    }//GEN-LAST:event_jButton25ActionPerformed
+
+    private void jButton17ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton17ActionPerformed
+        sortRoomsById();
+    }//GEN-LAST:event_jButton17ActionPerformed
+
+    private void jButton18ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton18ActionPerformed
+        sortRoomsByType();
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jButton18ActionPerformed
+
+    private void jButton19ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton19ActionPerformed
+        addRoomActionPerformed();
+    }//GEN-LAST:event_jButton19ActionPerformed
+
+    private void jButton20ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton20ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jButton20ActionPerformed
+
+    private void jTable4MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jTable4MouseClicked
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTable4MouseClicked
+
+    private void jTextField14ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField14ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField14ActionPerformed
+ // ====================== MAIN METHOD ======================
+    
     public static void main(String args[]) {
         try {
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
@@ -2756,23 +2741,15 @@ try {
                 }
             }
         } catch (Exception ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
+            ex.printStackTrace();
         }
 
-        /* Create and display the form */
         java.awt.EventQueue.invokeLater(() -> {
-            try {
-                new AdminDashboard().setVisible(true);
-            } catch (Exception e) {
-                logger.severe("Error starting application: " + e.getMessage());
-                JOptionPane.showMessageDialog(null,
-                    "Error starting application: " + e.getMessage(),
-                    "Startup Error",
-                    JOptionPane.ERROR_MESSAGE);
-            }
+            new AdminDashboard().setVisible(true);
         });
     }
 
+      
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
     private javax.swing.JButton jButton10;
@@ -2823,7 +2800,16 @@ try {
     private javax.swing.JLabel jLabel20;
     private javax.swing.JLabel jLabel21;
     private javax.swing.JLabel jLabel22;
+    private javax.swing.JLabel jLabel23;
+    private javax.swing.JLabel jLabel24;
+    private javax.swing.JLabel jLabel25;
+    private javax.swing.JLabel jLabel26;
+    private javax.swing.JLabel jLabel27;
+    private javax.swing.JLabel jLabel28;
+    private javax.swing.JLabel jLabel29;
     private javax.swing.JLabel jLabel3;
+    private javax.swing.JLabel jLabel30;
+    private javax.swing.JLabel jLabel31;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
@@ -2839,11 +2825,23 @@ try {
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JScrollPane jScrollPane3;
+    private javax.swing.JScrollPane jScrollPane4;
+    private javax.swing.JScrollPane jScrollPane5;
+    private javax.swing.JSeparator jSeparator1;
+    private javax.swing.JSeparator jSeparator2;
     private javax.swing.JTable jTable1;
     private javax.swing.JTable jTable2;
     private javax.swing.JTable jTable3;
+    private javax.swing.JTable jTable4;
+    private javax.swing.JTable jTable5;
     private javax.swing.JTextField jTextField1;
     private javax.swing.JTextField jTextField10;
+    private javax.swing.JTextField jTextField11;
+    private javax.swing.JTextField jTextField12;
+    private javax.swing.JTextField jTextField13;
+    private javax.swing.JTextField jTextField14;
+    private javax.swing.JTextField jTextField15;
+    private javax.swing.JTextField jTextField17;
     private javax.swing.JTextField jTextField2;
     private javax.swing.JTextField jTextField3;
     private javax.swing.JTextField jTextField4;
@@ -2854,16 +2852,4 @@ try {
     private javax.swing.JTextField jTextField9;
     private java.awt.PopupMenu popupMenu1;
     // End of variables declaration//GEN-END:variables
-
-    private void undoButtonActionPerformed(ActionEvent evt) {
-        throw new UnsupportedOperationException("Not supported yet."); 
-    }
-
-    private void markMaintenanceActionPerformed(ActionEvent evt) {
-        throw new UnsupportedOperationException("Not supported yet.");
-    }
-
-    private void allocateRoomActionPerformed(ActionEvent evt) {
-        throw new UnsupportedOperationException("Not supported yet."); 
-    }
 }

@@ -3,117 +3,137 @@ package view;
 import controller.Controller;
 import model.Student;
 import javax.swing.*;
-import java.util.List;
-import java.util.HashMap;
+import java.awt.event.KeyEvent;
 
 public class StudentLogin extends javax.swing.JFrame {
     
-    private static final java.util.logging.Logger logger = 
-        java.util.logging.Logger.getLogger(StudentLogin.class.getName());
-    
-    // Store student credentials (name as username, ID as password)
-    private HashMap<String, String> studentCredentials;
-    private List<Student> studentList;
-    private List<model.Room> roomList;
-    private model.FeeManager feeManager;
-    
-    /**
-     * Creates new form StudentLogin
-     */
-    public StudentLogin(List<Student> students, List<model.Room> rooms, model.FeeManager feeManager) {
-        initComponents();
-        this.studentList = students;
-        this.roomList = rooms;
-        this.feeManager = feeManager;
-        this.studentCredentials = new HashMap<>();
-        
-        initializeForm();
-        loadStudentCredentials();
-    }
+    private Controller controller;
     
     public StudentLogin() {
-        this(null, null, null);
+        initComponents();
+        this.controller = new Controller();
+        initializeForm();
+    }
+    
+    public StudentLogin(Controller controller) {
+        initComponents();
+        this.controller = controller;
+        initializeForm();
     }
     
     private void initializeForm() {
-        setTitle("Student Login");
+        setTitle("Student Login - Hostel Management System");
         setLocationRelativeTo(null);
-    }
-    
-    private void loadStudentCredentials() {
-        if (studentList != null) {
-            studentCredentials.clear();
-            for (Student student : studentList) {
-                // Use name as username, ID as password
-                studentCredentials.put(student.getName(), student.getStudentId());
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        
+        // Set background colors
+        jPanel1.setBackground(new java.awt.Color(102, 0, 0));
+        jButton1.setBackground(new java.awt.Color(0, 51, 51));
+        jButton2.setBackground(new java.awt.Color(0, 51, 51));
+        
+        // Make text fields clear when focused
+        jTextField1.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                if (jTextField1.getText().equals("Enter your full name")) {
+                    jTextField1.setText("");
+                    jTextField1.setForeground(java.awt.Color.BLACK);
+                }
             }
-        }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                if (jTextField1.getText().isEmpty()) {
+                    jTextField1.setText("Enter your full name");
+                    jTextField1.setForeground(java.awt.Color.GRAY);
+                }
+            }
+        });
+        
+        jTextField2.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                if (jTextField2.getText().equals("Enter your student ID")) {
+                    jTextField2.setText("");
+                    jTextField2.setForeground(java.awt.Color.BLACK);
+                }
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                if (jTextField2.getText().isEmpty()) {
+                    jTextField2.setText("Enter your student ID");
+                    jTextField2.setForeground(java.awt.Color.GRAY);
+                }
+            }
+        });
+        
+        // Set initial text and color
+        jTextField1.setText("Enter your full name");
+        jTextField2.setText("Enter your student ID");
+        jTextField1.setForeground(java.awt.Color.GRAY);
+        jTextField2.setForeground(java.awt.Color.GRAY);
+        
+        // Add Enter key listener for quick login
+        jTextField2.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyPressed(java.awt.event.KeyEvent evt) {
+                if (evt.getKeyCode() == KeyEvent.VK_ENTER) {
+                    login();
+                }
+            }
+        });
     }
     
     private void login() {
         try {
-            String username = jTextField1.getText().trim();
-            String password = jTextField2.getText().trim();
+            String name = jTextField1.getText().trim();
+            String studentId = jTextField2.getText().trim();
             
-            // Validation
-            if (username.isEmpty() || password.isEmpty()) {
+            // Check if fields contain placeholders
+            if (name.equals("Enter your full name") || studentId.equals("Enter your student ID")) {
                 JOptionPane.showMessageDialog(this,
-                    "Please enter both username and password!",
+                    "Please enter both name and student ID!",
                     "Validation Error",
                     JOptionPane.ERROR_MESSAGE);
                 return;
             }
             
-            // Check credentials
-            String expectedPassword = studentCredentials.get(username);
-            if (expectedPassword != null && expectedPassword.equals(password)) {
-                // Find the student
-                Student loggedInStudent = null;
-                for (Student student : studentList) {
-                    if (student.getName().equals(username) && student.getStudentId().equals(password)) {
-                        loggedInStudent = student;
-                        break;
-                    }
-                }
+            if (name.isEmpty() || studentId.isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                    "Please enter both name and student ID!",
+                    "Validation Error",
+                    JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            
+            // Find student with matching name AND ID
+            Student student = findStudent(name, studentId);
+            
+            if (student != null) {
+                // Successful login
+                JOptionPane.showMessageDialog(this,
+                    "✅ Login Successful!\n\n" +
+                    "Welcome " + student.getName() + "!\n" +
+                    "Student ID: " + student.getStudentId() + "\n" +
+                    "Room: " + student.getRoomNumber(),
+                    "Success",
+                    JOptionPane.INFORMATION_MESSAGE);
                 
-                if (loggedInStudent != null) {
-                    // Successful login
-                    JOptionPane.showMessageDialog(this,
-                        "Login successful!\n" +
-                        "Welcome " + loggedInStudent.getName() + "!\n" +
-                        "Student ID: " + loggedInStudent.getStudentId(),
-                        "Success",
-                        JOptionPane.INFORMATION_MESSAGE);
-                    
-                    // Open student dashboard with all necessary data
-                    StudentDashboard dashboard = new StudentDashboard(
-                        loggedInStudent.getStudentId(),
-                        roomList,
-                        feeManager,
-                        studentList
-                    );
-                    dashboard.setVisible(true);
-                    dispose();
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                        "Student not found in system!",
-                        "Login Failed",
-                        JOptionPane.ERROR_MESSAGE);
-                }
+                // Open student dashboard
+                StudentDashboard dashboard = new StudentDashboard(student.getStudentId(), controller);
+                dashboard.setVisible(true);
+                dispose();
             } else {
                 JOptionPane.showMessageDialog(this,
-                    "Invalid credentials!\n\n" +
-                    "Use your NAME as username\n" +
-                    "and STUDENT ID as password\n\n" +
-                    "Example:\n" +
-                    "Username: Bikash Raj\n" +
-                    "Password: 1001",
+                    "❌ Invalid credentials!\n\n" +
+                    "Please check your:\n" +
+                    "• Full Name (as registered with admin)\n" +
+                    "• Student ID\n\n" +
+                    "Sample credentials (if using default data):\n" +
+                    "Name: Bikash Raj\n" +
+                    "ID: 1001\n\n" +
+                    "If you don't have an account, please\n" +
+                    "contact the hostel administration.",
                     "Login Failed",
                     JOptionPane.ERROR_MESSAGE);
             }
             
         } catch (Exception e) {
-            logger.severe("Login error: " + e.getMessage());
+            e.printStackTrace();
             JOptionPane.showMessageDialog(this,
                 "Error during login: " + e.getMessage(),
                 "System Error",
@@ -121,18 +141,36 @@ public class StudentLogin extends javax.swing.JFrame {
         }
     }
     
+    private Student findStudent(String name, String studentId) {
+        // Get all students from controller
+        for (Student student : controller.getAllStudents()) {
+            // Check if both name and ID match (case-insensitive for name)
+            if (student.getStudentId().equals(studentId) && 
+                student.getName().equalsIgnoreCase(name.trim())) {
+                return student;
+            }
+        }
+        return null;
+    }
+    
     private void register() {
         JOptionPane.showMessageDialog(this,
+            "📋 Student Registration Information\n\n" +
             "Student registration is handled by the hostel administration.\n" +
             "Please contact the admin office for registration.\n\n" +
-            "Once registered, you can login with:\n" +
-            "Username: Your Full Name\n" +
-            "Password: Your Student ID",
+            "Once registered by admin, you can login with:\n" +
+            "• Name: Your Full Name (as registered)\n" +
+            "• Student ID: Your assigned ID\n\n" +
+            "Sample Credentials:\n" +
+            "Name: Bikash Raj\n" +
+            "Student ID: 1001\n\n" +
+            "Need Help?\n" +
+            "Visit admin office or contact administration.",
             "Registration Information",
             JOptionPane.INFORMATION_MESSAGE);
     }
-
     
+ 
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
@@ -182,6 +220,12 @@ public class StudentLogin extends javax.swing.JFrame {
         jLabel4.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel4.setForeground(new java.awt.Color(255, 255, 255));
         jLabel4.setText("Password");
+
+        jTextField1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField1ActionPerformed(evt);
+            }
+        });
 
         jTextField2.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -259,28 +303,28 @@ public class StudentLogin extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void jButton2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton2ActionPerformed
-        // TODO add your handling code here:
-        StudentRegistration register = new StudentRegistration();
-        register.show();
-        
+        register();
         
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jTextField2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField2ActionPerformed
-        if (evt.getSource() == jTextField2) {
+               if (evt.getActionCommand() != null && !evt.getActionCommand().isEmpty()) {
             login();
         }
     }//GEN-LAST:event_jTextField2ActionPerformed
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
-       login();
+        login();
     }//GEN-LAST:event_jButton1ActionPerformed
 
-     /**
+    private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
+        jTextField2.requestFocus();
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField1ActionPerformed
+/**
      * @param args the command line arguments
      */
     public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
         try {
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
@@ -289,14 +333,28 @@ public class StudentLogin extends javax.swing.JFrame {
                 }
             }
         } catch (Exception ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
+            ex.printStackTrace();
         }
 
-        /* Create and display the form */
         java.awt.EventQueue.invokeLater(() -> {
-            new StudentLogin().setVisible(true);
+            // Create test controller with sample data
+            Controller testController = new Controller();
+            
+            // Add sample data (same as in AdminDashboard)
+            testController.addRoom("101", "Single Room", "A", 18000);
+            testController.addRoom("102", "Double Room", "A", 15000);
+            testController.addStudent("1001", "Bikash Raj", "9802497438", "Kathmandu", "101");
+            testController.addStudent("1002", "Chris Bian", "9845116181", "Gorkha", "102");
+            
+            // Create fee records
+            testController.getFeeManager().addFeeRecord(new model.FeeRecord("1001", "Bikash Raj", "101", 18000, "Pending"));
+            testController.getFeeManager().addFeeRecord(new model.FeeRecord("1002", "Chris Bian", "102", 15000, "Pending"));
+            
+            new StudentLogin(testController).setVisible(true);
         });
     }
+    
+   
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton jButton1;
     private javax.swing.JButton jButton2;

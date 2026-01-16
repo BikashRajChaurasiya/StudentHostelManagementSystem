@@ -183,6 +183,11 @@ public class FeeManager {
         return paymentQueue.poll();
     }
     
+    // Dequeue payment (alias for processNextPayment)
+    public FeeRecord dequeuePayment() {
+        return processNextPayment();
+    }
+    
     // ========== QUERY METHODS ==========
     
     // Get fee record by student ID

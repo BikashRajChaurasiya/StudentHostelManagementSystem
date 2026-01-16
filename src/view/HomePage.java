@@ -1,532 +1,431 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package view;
 
 import javax.swing.*;
-import javax.swing.border.*;
 import java.awt.*;
 import java.awt.event.*;
-import java.awt.geom.RoundRectangle2D;
 import java.util.logging.Logger;
 
-/**
- *
- * @author YourName
- */
 public class HomePage extends javax.swing.JFrame {
     
-    // Colors matching your original design
-    private final Color HEADER_BG = new Color(102, 0, 0);      // Dark Red
-    private final Color BUTTON_BG = new Color(0, 51, 51);      // Dark Green/Black
-    private final Color BUTTON_TEXT = Color.WHITE;
-    private final Color CONTENT_BG = new Color(240, 240, 240); // Light gray background
-    private final Color CARD_BG = Color.WHITE;
-    private final Color TEXT_COLOR = new Color(50, 50, 50);    // Dark gray for text
-    private final Color ACCENT_COLOR = new Color(255, 153, 153); // Light red accent
-    
-    // CardLayout for switching content
+    private final Color HEADER_BG = new Color(102, 0, 0);
+    private final Color BUTTON_BG = new Color(0, 51, 51);
     private CardLayout cardLayout;
-    
     private static final Logger logger = Logger.getLogger(HomePage.class.getName());
 
-    /**
-     * Creates new form HomePage
-     */
     public HomePage() {
         initComponents();
         customizeComponents();
         setupCardLayout();
-        createContentPanels();
+        populateContent();
     }
-  
     
     private void customizeComponents() {
-        // Set window size and title
-        setSize(1200, 700);
+        // Get screen dimensions
+        Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
+        int screenWidth = screenSize.width;
+        int screenHeight = screenSize.height;
+        
+        // Set window size to screen size
+        setSize(screenWidth, screenHeight);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
         setTitle("Student Hostel Management System");
-        
-        // Change panel colors for better visibility
-        jPanel8.setBackground(CONTENT_BG);
-        jPanel7.setBackground(CONTENT_BG);
-        jPanel6.setBackground(CONTENT_BG);
-        jPanel5.setBackground(CONTENT_BG);
-        
-        // Add hover effects to buttons (keep original colors but add effects)
-        //addHoverEffects();
-    }
-   /** 
-    private void addHoverEffects() {
-        // Add hover effects to navigation buttons
-        addButtonHoverEffect(jButton3);
-        addButtonHoverEffect(jButton4);
-        addButtonHoverEffect(jButton5);
-        addButtonHoverEffect(jButton6);
-        
-        // Add hover effects to login buttons
-        addButtonHoverEffect(jButton1);
-        addButtonHoverEffect(jButton2);
-    }
-    */
-    private void addButtonHoverEffect(JButton button) {
-        button.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                button.setBackground(new Color(30, 80, 80)); // Slightly lighter on hover
-                button.setBorder(BorderFactory.createLineBorder(ACCENT_COLOR, 2));
-            }
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                button.setBackground(BUTTON_BG); // Original color
-                button.setBorder(BorderFactory.createLineBorder(BUTTON_BG, 1));
-            }
-        });
+        setLocationRelativeTo(null);
     }
     
     private void setupCardLayout() {
-        // Get the CardLayout from jPanel4
         cardLayout = (CardLayout) jPanel4.getLayout();
     }
     
-    private void createContentPanels() {
-        // Create content for each panel
-        createHomeContent();
-        createAboutContent();
-        createContactContent();
-        createFAQContent();
+    private void populateContent() {
+        // Get current screen size
+        Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
+        int screenWidth = screenSize.width;
+        int screenHeight = screenSize.height;
         
-        // Show home content by default
-        cardLayout.show(jPanel4, "card5"); // jPanel8 is home
-        highlightActiveButton(jButton3);
-    }
-    
-    private void createHomeContent() {
+        // Calculate appropriate font sizes based on screen size
+        int titleFontSize = Math.max(24, screenWidth / 50);
+        int contentFontSize = Math.max(14, screenWidth / 80);
+        int featureFontSize = Math.max(16, screenWidth / 75);
+        
+        // ==================== HOME PANEL ====================
+        JPanel homePanel = createBackgroundPanel("/Images/about.png", jPanel8.getBackground());
+        
+        JLabel welcomeLabel = new JLabel("WELCOME TO STUDENT HOSTEL MANAGEMENT SYSTEM", JLabel.CENTER);
+        welcomeLabel.setFont(new Font("Segoe UI", Font.BOLD, titleFontSize));
+        welcomeLabel.setForeground(new Color(102, 0, 0));
+        welcomeLabel.setBorder(BorderFactory.createEmptyBorder(screenHeight/20, 10, screenHeight/40, 10));
+        
+        JPanel featuresPanel = new JPanel(new GridLayout(2, 2, 40, 40));
+        featuresPanel.setBackground(new Color(240, 248, 255, 220));
+        featuresPanel.setBorder(BorderFactory.createEmptyBorder(
+            screenHeight/25, screenWidth/15, screenHeight/12, screenWidth/15));
+        
+        featuresPanel.add(createFeaturePanel("Easy Room Management", 
+            "Allocate rooms, track availability, and manage student accommodation efficiently.", featureFontSize));
+        featuresPanel.add(createFeaturePanel("Fee Management", 
+            "Track payments, generate receipts, and manage financial records seamlessly.", featureFontSize));
+        featuresPanel.add(createFeaturePanel("Student Portal", 
+            "Students can view their details, make complaints, and check payment status.", featureFontSize));
+        featuresPanel.add(createFeaturePanel("Admin Dashboard", 
+            "Complete control over hostel operations with detailed reports and analytics.", featureFontSize));
+        
+        homePanel.setLayout(new BorderLayout());
+        homePanel.add(welcomeLabel, BorderLayout.NORTH);
+        homePanel.add(featuresPanel, BorderLayout.CENTER);
+        
         jPanel8.removeAll();
         jPanel8.setLayout(new BorderLayout());
+        jPanel8.add(homePanel);
         
-        // Main content panel
-        JPanel mainPanel = new JPanel();
-        mainPanel.setLayout(new BoxLayout(mainPanel, BoxLayout.Y_AXIS));
-        mainPanel.setBackground(CONTENT_BG);
+        // ==================== ABOUT PANEL ====================
+        JPanel aboutPanel = createBackgroundPanel("/Images/home.jpeg", jPanel5.getBackground());
         
-        // Welcome panel
-        JPanel welcomePanel = new JPanel();
-        welcomePanel.setLayout(new BorderLayout());
-        welcomePanel.setBackground(HEADER_BG);
-        welcomePanel.setBorder(BorderFactory.createEmptyBorder(30, 0, 30, 0));
+        JLabel aboutTitle = new JLabel("ABOUT THE SYSTEM", JLabel.CENTER);
+        aboutTitle.setFont(new Font("Segoe UI", Font.BOLD, titleFontSize));
+        aboutTitle.setForeground(new Color(102, 0, 0));
+        aboutTitle.setBorder(BorderFactory.createEmptyBorder(screenHeight/20, 10, screenHeight/40, 10));
         
-        JLabel welcomeLabel = new JLabel("Welcome to Student Hostel Management System", SwingConstants.CENTER);
-        welcomeLabel.setFont(new Font("Segoe UI", Font.BOLD, 28));
-        welcomeLabel.setForeground(Color.WHITE);
-        welcomePanel.add(welcomeLabel, BorderLayout.CENTER);
-        
-        // Features panel
-        JPanel featuresPanel = new JPanel(new GridLayout(2, 3, 20, 20));
-        featuresPanel.setBackground(CONTENT_BG);
-        featuresPanel.setBorder(BorderFactory.createEmptyBorder(30, 30, 30, 30));
-        
-        String[] features = {"Room Allocation", "Fee Management", "Complaint System", 
-                            "Notice Board", "Student Records", "Digital Services"};
-       String[] icons = {"🏠", "💰", "📋", "📢", "📊", "💻"};
-        String[] descriptions = {
-            "Automated room assignment using queue system",
-            "Track fees and payment history online",
-            "Submit and track complaints digitally",
-            "Priority-based notice distribution",
-            "Secure student data management",
-            "24/7 accessible online services"
-        };
-        
-        for (int i = 0; i < features.length; i++) {
-            JPanel featureCard = createFeatureCard(icons[i], features[i], descriptions[i]);
-            featuresPanel.add(featureCard);
-        }
-        
-        // Statistics panel
-        JPanel statsPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 40, 20));
-        statsPanel.setBackground(CARD_BG);
-        statsPanel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(1, 0, 1, 0, HEADER_BG),
-            BorderFactory.createEmptyBorder(20, 20, 20, 20)
-        ));
-        
-        String[] stats = {"500+", "150+", "95%", "24/7"};
-        String[] statLabels = {"Students", "Rooms", "Satisfaction", "Support"};
-        
-        for (int i = 0; i < stats.length; i++) {
-            JPanel statCard = new JPanel(new BorderLayout());
-            statCard.setBackground(CARD_BG);
-            statCard.setPreferredSize(new Dimension(150, 80));
-            
-            JLabel statValue = new JLabel(stats[i], SwingConstants.CENTER);
-            statValue.setFont(new Font("Segoe UI", Font.BOLD, 32));
-            statValue.setForeground(HEADER_BG);
-            
-            JLabel statText = new JLabel(statLabels[i], SwingConstants.CENTER);
-            statText.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-            statText.setForeground(TEXT_COLOR);
-            
-            statCard.add(statValue, BorderLayout.CENTER);
-            statCard.add(statText, BorderLayout.SOUTH);
-            
-            statsPanel.add(statCard);
-        }
-        
-        // Add all panels to main panel
-        mainPanel.add(welcomePanel);
-        mainPanel.add(featuresPanel);
-        mainPanel.add(statsPanel);
-        
-        // Add scroll pane
-        JScrollPane scrollPane = new JScrollPane(mainPanel);
-        scrollPane.setBorder(null);
-        
-        jPanel8.add(scrollPane, BorderLayout.CENTER);
-        jPanel8.revalidate();
-        jPanel8.repaint();
-    }
-    
-    private JPanel createFeatureCard(String icon, String title, String description) {
-        JPanel card = new JPanel(new BorderLayout());
-        card.setBackground(CARD_BG);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(HEADER_BG, 1),
-            BorderFactory.createEmptyBorder(20, 20, 20, 20)
-        ));
-        
-        JLabel iconLabel = new JLabel(icon, SwingConstants.CENTER);
-        iconLabel.setFont(new Font("Segoe UI", Font.PLAIN, 36));
-        iconLabel.setForeground(HEADER_BG);
-        
-        JLabel titleLabel = new JLabel(title, SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        titleLabel.setForeground(HEADER_BG);
-        
-        JLabel descLabel = new JLabel("<html><center>" + description + "</center></html>", SwingConstants.CENTER);
-        descLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        descLabel.setForeground(TEXT_COLOR);
-        
-        card.add(iconLabel, BorderLayout.NORTH);
-        card.add(titleLabel, BorderLayout.CENTER);
-        card.add(descLabel, BorderLayout.SOUTH);
-        
-        // Add hover effect
-        card.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                card.setBackground(new Color(250, 250, 250));
-                card.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(ACCENT_COLOR, 2),
-                    BorderFactory.createEmptyBorder(20, 20, 20, 20)
-                ));
-            }
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                card.setBackground(CARD_BG);
-                card.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(HEADER_BG, 1),
-                    BorderFactory.createEmptyBorder(20, 20, 20, 20)
-                ));
-            }
-        });
-        
-        return card;
-    }
-    
-    private void createAboutContent() {
-        jPanel5.removeAll();
-        jPanel5.setLayout(new BorderLayout());
-        
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(CARD_BG);
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(40, 60, 40, 60));
-        
-        // Title
-        JLabel titleLabel = new JLabel("About Student Hostel Management System", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 28));
-        titleLabel.setForeground(HEADER_BG);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        
-        // Description
         JTextArea aboutText = new JTextArea();
-        aboutText.setText("The Student Hostel Management System is a comprehensive digital platform designed " +
-                        "to revolutionize hostel administration in educational institutions. Our system replaces " +
-                        "traditional paper-based methods with an efficient, automated solution that handles all " +
-                        "aspects of hostel management.\n\n" +
-                        "Key Features:\n" +
-                        "• Automated room allocation using queue-based system\n" +
-                        "• Real-time student record management\n" +
-                        "• Digital complaint submission and tracking\n" +
-                        "• Online fee payment and tracking\n" +
-                        "• Priority-based notice distribution\n" +
-                        "• Secure role-based access control\n\n");
-        aboutText.setFont(new Font("Segoe UI", Font.PLAIN, 16));
         aboutText.setEditable(false);
         aboutText.setLineWrap(true);
         aboutText.setWrapStyleWord(true);
-        aboutText.setBackground(CARD_BG);
-        aboutText.setForeground(TEXT_COLOR);
+        aboutText.setFont(new Font("Segoe UI", Font.PLAIN, contentFontSize));
+        aboutText.setBackground(new Color(255, 250, 245, 220));
+        aboutText.setText("\nThe Student Hostel Management System is a comprehensive solution designed to streamline "
+                + "all hostel operations for educational institutions. \n\n"
+                + "Our system provides:\n"
+                + "• Complete student accommodation management\n"
+                + "• Automated fee collection and receipt generation\n"
+                + "• Real-time room availability tracking\n"
+                + "• Maintenance request handling\n"
+                + "• Secure login for both students and administrators\n"
+                + "• Detailed reporting and analytics\n\n"
+                + "This system eliminates manual paperwork, reduces errors, and provides instant access to information "
+                + "for both students and hostel administrators.");
         
         JScrollPane scrollPane = new JScrollPane(aboutText);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(
+            screenHeight/25, screenWidth/15, screenHeight/12, screenWidth/15));
+        scrollPane.setBackground(new Color(255, 250, 245, 220));
         
-        contentPanel.add(titleLabel);
-        contentPanel.add(Box.createVerticalStrut(20));
-        contentPanel.add(scrollPane);
+        aboutPanel.setLayout(new BorderLayout());
+        aboutPanel.add(aboutTitle, BorderLayout.NORTH);
+        aboutPanel.add(scrollPane, BorderLayout.CENTER);
         
-        jPanel5.add(contentPanel, BorderLayout.CENTER);
-        jPanel5.revalidate();
-        jPanel5.repaint();
-    }
-    
-    private void createContactContent() {
+        jPanel5.removeAll();
+        jPanel5.setLayout(new BorderLayout());
+        jPanel5.add(aboutPanel);
+        
+        // ==================== FAQS PANEL ====================
+        JPanel faqPanel = createBackgroundPanel("/Images/faq.jpg", jPanel7.getBackground());
+        
+        JLabel faqTitle = new JLabel("FREQUENTLY ASKED QUESTIONS", JLabel.CENTER);
+        faqTitle.setFont(new Font("Segoe UI", Font.BOLD, titleFontSize));
+        faqTitle.setForeground(new Color(102, 0, 0));
+        faqTitle.setBorder(BorderFactory.createEmptyBorder(screenHeight/20, 10, screenHeight/40, 10));
+        
+        JPanel faqContent = new JPanel();
+        faqContent.setLayout(new BoxLayout(faqContent, BoxLayout.Y_AXIS));
+        faqContent.setBackground(new Color(255, 250, 240, 220));
+        faqContent.setBorder(BorderFactory.createEmptyBorder(
+            screenHeight/25, screenWidth/15, screenHeight/12, screenWidth/15));
+        
+        addFAQItem(faqContent, "Q: How do I apply for hostel accommodation?", 
+            "A: Contact your college administration office for application forms and procedures.", contentFontSize);
+        addFAQItem(faqContent, "Q: What is the fee structure?", 
+            "A: Fees vary based on room type. Check the 'Fee Details' section after login.", contentFontSize);
+        addFAQItem(faqContent, "Q: How can I make fee payments?", 
+            "A: Payments can be made online through the portal or at the hostel office.", contentFontSize);
+        addFAQItem(faqContent, "Q: What if I face issues with my room?", 
+            "A: Submit a maintenance request through the student portal.", contentFontSize);
+        addFAQItem(faqContent, "Q: How do I reset my password?", 
+            "A: Contact the hostel administrator for password reset assistance.", contentFontSize);
+        addFAQItem(faqContent, "Q: Are there any hostel rules I should know?", 
+            "A: Yes, hostel rules are provided during admission and available in the student handbook.", contentFontSize);
+        
+        JScrollPane faqScrollPane = new JScrollPane(faqContent);
+        faqScrollPane.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        
+        faqPanel.setLayout(new BorderLayout());
+        faqPanel.add(faqTitle, BorderLayout.NORTH);
+        faqPanel.add(faqScrollPane, BorderLayout.CENTER);
+        
+        jPanel7.removeAll();
+        jPanel7.setLayout(new BorderLayout());
+        jPanel7.add(faqPanel);
+        
+        // ==================== CONTACT PANEL ====================
         jPanel6.removeAll();
         jPanel6.setLayout(new BorderLayout());
         
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(CARD_BG);
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(40, 60, 40, 60));
+        // Create contact panel with background image
+        JPanel contactPanel = new JPanel(new BorderLayout());
+        contactPanel.setBackground(new Color(204, 204, 255));
         
-        // Title
-        JLabel titleLabel = new JLabel("Contact Information", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 28));
-        titleLabel.setForeground(HEADER_BG);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        
-        // Contact cards panel
-        JPanel cardsPanel = new JPanel(new GridLayout(2, 2, 20, 20));
-        cardsPanel.setBackground(CARD_BG);
-        cardsPanel.setBorder(BorderFactory.createEmptyBorder(30, 0, 30, 0));
-        
-        String[][] contactInfo = {
-            {"📍", "Address", "Islington College\nHostel Administration Office\nkathmandu, Nepal"},
-            {"📞", "Phone", "+977 9804297438\n+977 9767998335"},
-            {"✉️", "Email", "hostel.admin@chrisbian.ac.np\nsupport.hostel@chrisbian0.ac.np"},
-            {"🕒", "Office Hours", "Monday - Friday: 9:00 AM - 5:00 PM\nSaturday: 10:00 AM - 2:00 PM"}
-        };
-        
-        for (String[] info : contactInfo) {
-            JPanel contactCard = createContactCard(info[0], info[1], info[2]);
-            cardsPanel.add(contactCard);
+        // Add background image
+        JLabel backgroundLabel = new JLabel();
+        try {
+            ImageIcon bgImage = new ImageIcon(getClass().getResource("/Images/Screenshot 2026-01-15 223710.png"));
+            // Scale the image to fit the screen
+            Image scaledImage = bgImage.getImage().getScaledInstance(
+                screenWidth,
+                screenHeight,
+                Image.SCALE_SMOOTH
+            );
+            backgroundLabel.setIcon(new ImageIcon(scaledImage));
+        } catch (Exception e) {
+            System.out.println("Contact background image not found");
         }
+        backgroundLabel.setLayout(new BorderLayout());
         
-        contentPanel.add(titleLabel);
-        contentPanel.add(Box.createVerticalStrut(20));
-        contentPanel.add(cardsPanel);
+        // Create contact content panel
+        JPanel contactContent = new JPanel();
+        contactContent.setOpaque(false); // Transparent to show background
+        contactContent.setLayout(new BorderLayout());
         
-        jPanel6.add(contentPanel, BorderLayout.CENTER);
+        JLabel contactTitle = new JLabel("CONTACT DETAILS", JLabel.CENTER);
+        contactTitle.setFont(new Font("Segoe UI", Font.BOLD, titleFontSize));
+        contactTitle.setForeground(Color.WHITE);
+        contactTitle.setBorder(BorderFactory.createEmptyBorder(screenHeight/20, 0, screenHeight/25, 0));
+        
+        // Main content panel with GridLayout
+        JPanel mainContactPanel = new JPanel(new GridLayout(2, 2, 50, 50));
+        mainContactPanel.setOpaque(false);
+        mainContactPanel.setBorder(BorderFactory.createEmptyBorder(
+            screenHeight/20, screenWidth/10, screenHeight/10, screenWidth/10));
+        
+        // Address Panel
+        JPanel addressPanel = createContactSection("Address", 
+            "Madhyapur Thimi Municipality,\nBhaktapur District,\nBagmati Zone, Nepal", featureFontSize);
+        
+        // Email Panel
+        JPanel emailPanel = createContactSection("Email & Website", 
+            "hostel.admin@org.np\nwww.hostelmanagement.edu.np", featureFontSize);
+        
+        // Phone Panel
+        JPanel phonePanel = createContactSection("Contact Numbers", 
+            "+977 9804297438 (Admin)\n+977 9841234567 (Office)\n+977 9812345678 (Emergency)", featureFontSize);
+        
+        // Opening Hours Panel with Table
+        JPanel hoursPanel = createOpeningHoursPanel(screenWidth);
+        
+        mainContactPanel.add(addressPanel);
+        mainContactPanel.add(emailPanel);
+        mainContactPanel.add(phonePanel);
+        mainContactPanel.add(hoursPanel);
+        
+        contactContent.add(contactTitle, BorderLayout.NORTH);
+        contactContent.add(mainContactPanel, BorderLayout.CENTER);
+        
+        backgroundLabel.add(contactContent, BorderLayout.CENTER);
+        contactPanel.add(backgroundLabel, BorderLayout.CENTER);
+        
+        jPanel6.setLayout(new BorderLayout());
+        jPanel6.add(contactPanel, BorderLayout.CENTER);
+        
+        // Refresh all panels
+        jPanel8.revalidate();
+        jPanel8.repaint();
+        jPanel5.revalidate();
+        jPanel5.repaint();
+        jPanel7.revalidate();
+        jPanel7.repaint();
         jPanel6.revalidate();
         jPanel6.repaint();
+        
+        // Force layout update
+        revalidate();
+        repaint();
     }
     
-    private JPanel createContactCard(String icon, String title, String details) {
-        JPanel card = new JPanel(new BorderLayout());
-        card.setBackground(CARD_BG);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(HEADER_BG, 1),
+    // Method to create opening hours panel with table
+    private JPanel createOpeningHoursPanel(int screenWidth) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(new Color(255, 255, 255, 220)); // Semi-transparent white
+        panel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(255, 255, 255, 180)),
+            BorderFactory.createEmptyBorder(25, 25, 25, 25)
+        ));
+        
+        JLabel titleLabel = new JLabel("Opening Hours", JLabel.CENTER);
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        titleLabel.setForeground(new Color(0, 51, 51));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
+        
+        // Create table data
+        String[] columnNames = {"Day", "Opening Time", "Closing Time", "Notes"};
+        Object[][] data = {
+            {"Monday", "9:00 AM", "6:00 PM", ""},
+            {"Tuesday", "9:00 AM", "6:00 PM", ""},
+            {"Wednesday", "9:00 AM", "6:00 PM", ""},
+            {"Thursday", "9:00 AM", "8:00 PM", "Extended hours"},
+            {"Friday", "9:00 AM", "6:00 PM", ""},
+            {"Saturday", "10:00 AM", "4:00 PM", ""},
+            {"Sunday", "Closed", "Closed", "Except by appointment"}
+        };
+        
+        // Create JTable
+        JTable hoursTable = new JTable(data, columnNames) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false; // Make table non-editable
+            }
+        };
+        
+        // Style the table
+        int tableFontSize = Math.max(14, screenWidth / 100);
+        hoursTable.setFont(new Font("Segoe UI", Font.PLAIN, tableFontSize));
+        hoursTable.setRowHeight(35);
+        hoursTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, tableFontSize));
+        hoursTable.getTableHeader().setBackground(new Color(0, 51, 51));
+        hoursTable.getTableHeader().setForeground(Color.WHITE);
+        hoursTable.setBackground(new Color(255, 255, 255, 240));
+        hoursTable.setForeground(new Color(0, 51, 51));
+        hoursTable.setGridColor(new Color(200, 200, 200));
+        hoursTable.setShowGrid(true);
+        
+        // Set column widths based on screen size
+        int colWidth = screenWidth / 20;
+        hoursTable.getColumnModel().getColumn(0).setPreferredWidth(colWidth); // Day
+        hoursTable.getColumnModel().getColumn(1).setPreferredWidth(colWidth);  // Opening
+        hoursTable.getColumnModel().getColumn(2).setPreferredWidth(colWidth);  // Closing
+        hoursTable.getColumnModel().getColumn(3).setPreferredWidth((int)(colWidth * 1.5)); // Notes
+        
+        // Put table in scroll pane
+        JScrollPane scrollPane = new JScrollPane(hoursTable);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.setPreferredSize(new Dimension(colWidth * 6, 250));
+        
+        panel.add(titleLabel, BorderLayout.NORTH);
+        panel.add(scrollPane, BorderLayout.CENTER);
+        
+        return panel;
+    }
+    
+    // Method to create a panel with background image capability
+    private JPanel createBackgroundPanel(String imagePath, Color fallbackColor) {
+        return new JPanel(new BorderLayout()) {
+            private Image backgroundImage;
+            
+            {
+                try {
+                    // Try to load the image
+                    ImageIcon icon = new ImageIcon(getClass().getResource(imagePath));
+                    if (icon != null) {
+                        // Scale image to screen size
+                        Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
+                        backgroundImage = icon.getImage().getScaledInstance(
+                            screenSize.width,
+                            screenSize.height,
+                            Image.SCALE_SMOOTH
+                        );
+                    }
+                } catch (Exception e) {
+                    System.out.println("Image not found: " + imagePath);
+                    backgroundImage = null;
+                }
+            }
+            
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (backgroundImage != null) {
+                    // Draw image scaled to panel size
+                    g.drawImage(backgroundImage, 0, 0, getWidth(), getHeight(), this);
+                } else {
+                    // Use fallback color if image not found
+                    g.setColor(fallbackColor);
+                    g.fillRect(0, 0, getWidth(), getHeight());
+                }
+            }
+        };
+    }
+    
+    private JPanel createFeaturePanel(String title, String description, int fontSize) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+        panel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(200, 200, 200)),
+            BorderFactory.createEmptyBorder(30, 30, 30, 30)
+        ));
+        
+        JLabel titleLabel = new JLabel(title, JLabel.CENTER);
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, fontSize));
+        titleLabel.setForeground(new Color(0, 51, 51));
+        
+        JTextArea descArea = new JTextArea(description);
+        descArea.setEditable(false);
+        descArea.setLineWrap(true);
+        descArea.setWrapStyleWord(true);
+        descArea.setFont(new Font("Segoe UI", Font.PLAIN, fontSize - 2));
+        descArea.setBackground(Color.WHITE);
+        descArea.setMargin(new Insets(15, 15, 15, 15));
+        
+        panel.add(titleLabel, BorderLayout.NORTH);
+        panel.add(new JScrollPane(descArea), BorderLayout.CENTER);
+        
+        return panel;
+    }
+    
+    private JPanel createContactSection(String title, String content, int fontSize) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(new Color(255, 255, 255, 220)); // Semi-transparent white
+        panel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(255, 255, 255, 180)),
+            BorderFactory.createEmptyBorder(25, 25, 25, 25)
+        ));
+        
+        JLabel titleLabel = new JLabel(title, JLabel.CENTER);
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, fontSize));
+        titleLabel.setForeground(new Color(0, 51, 51));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
+        
+        JTextArea contentArea = new JTextArea(content);
+        contentArea.setEditable(false);
+        contentArea.setLineWrap(true);
+        contentArea.setWrapStyleWord(true);
+        contentArea.setFont(new Font("Segoe UI", Font.PLAIN, fontSize - 2));
+        contentArea.setBackground(new Color(255, 255, 255, 0)); // Transparent
+        contentArea.setForeground(new Color(0, 51, 51));
+        contentArea.setMargin(new Insets(15, 15, 15, 15));
+        
+        panel.add(titleLabel, BorderLayout.NORTH);
+        panel.add(new JScrollPane(contentArea), BorderLayout.CENTER);
+        
+        return panel;
+    }
+    
+    private void addFAQItem(JPanel parent, String question, String answer, int fontSize) {
+        JPanel faqItem = new JPanel(new BorderLayout());
+        faqItem.setBackground(new Color(255, 250, 240, 240));
+        faqItem.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(200, 200, 200)),
             BorderFactory.createEmptyBorder(20, 20, 20, 20)
         ));
         
-        JLabel iconLabel = new JLabel(icon);
-        iconLabel.setFont(new Font("Segoe UI", Font.PLAIN, 24));
-        iconLabel.setForeground(HEADER_BG);
+        JLabel questionLabel = new JLabel(question);
+        questionLabel.setFont(new Font("Segoe UI", Font.BOLD, fontSize));
+        questionLabel.setForeground(new Color(102, 0, 0));
         
-        JLabel titleLabel = new JLabel(title);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        titleLabel.setForeground(HEADER_BG);
+        JTextArea answerArea = new JTextArea(answer);
+        answerArea.setEditable(false);
+        answerArea.setLineWrap(true);
+        answerArea.setWrapStyleWord(true);
+        answerArea.setFont(new Font("Segoe UI", Font.PLAIN, fontSize - 2));
+        answerArea.setBackground(new Color(255, 250, 240, 0));
+        answerArea.setForeground(new Color(0, 51, 51));
+        answerArea.setMargin(new Insets(15, 25, 15, 15));
         
-        JTextArea detailsArea = new JTextArea(details);
-        detailsArea.setEditable(false);
-        detailsArea.setBackground(CARD_BG);
-        detailsArea.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        detailsArea.setLineWrap(true);
-        detailsArea.setWrapStyleWord(true);
-        detailsArea.setForeground(TEXT_COLOR);
+        faqItem.add(questionLabel, BorderLayout.NORTH);
+        faqItem.add(new JScrollPane(answerArea), BorderLayout.CENTER);
         
-        JPanel topPanel = new JPanel(new BorderLayout());
-        topPanel.setBackground(CARD_BG);
-        topPanel.add(iconLabel, BorderLayout.WEST);
-        topPanel.add(titleLabel, BorderLayout.CENTER);
-        
-        card.add(topPanel, BorderLayout.NORTH);
-        card.add(new JScrollPane(detailsArea), BorderLayout.CENTER);
-        
-        // Add hover effect
-        card.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                card.setBackground(new Color(250, 250, 250));
-                card.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(ACCENT_COLOR, 2),
-                    BorderFactory.createEmptyBorder(20, 20, 20, 20)
-                ));
-            }
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                card.setBackground(CARD_BG);
-                card.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(HEADER_BG, 1),
-                    BorderFactory.createEmptyBorder(20, 20, 20, 20)
-                ));
-            }
-        });
-        
-        return card;
+        parent.add(faqItem);
+        parent.add(Box.createRigidArea(new Dimension(0, 25)));
     }
     
-    private void createFAQContent() {
-        jPanel7.removeAll();
-        jPanel7.setLayout(new BorderLayout());
-        
-        JPanel contentPanel = new JPanel();
-        contentPanel.setLayout(new BoxLayout(contentPanel, BoxLayout.Y_AXIS));
-        contentPanel.setBackground(CARD_BG);
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(40, 60, 40, 60));
-        
-        // Title
-        JLabel titleLabel = new JLabel("Frequently Asked Questions", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 28));
-        titleLabel.setForeground(HEADER_BG);
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        
-        // FAQ items panel
-        JPanel faqPanel = new JPanel();
-        faqPanel.setLayout(new BoxLayout(faqPanel, BoxLayout.Y_AXIS));
-        faqPanel.setBackground(CARD_BG);
-        
-        String[][] faqs = {
-            {"How do I register as a student?", 
-             "Click on 'Student Login' button, then select 'Register'. Fill in your details including name, email, and password. You'll receive a confirmation email to activate your account."},
-            {"How are rooms allocated?", 
-             "Rooms are allocated using a first-come-first-served queue system. Once you complete registration and fee payment, you'll be placed in the queue for room assignment."},
-            {"Can I change my room after allocation?", 
-             "Room changes are subject to availability. You can submit a room change request through your dashboard, which will be reviewed by the hostel administration."},
-            {"How do I pay my hostel fees?", 
-             "Fees can be paid online through your student dashboard. We accept various payment methods including credit/debit cards and bank transfers."},
-            {"What should I do if I have a complaint?", 
-             "Use the complaint submission feature in your dashboard. Complaints are prioritized based on urgency and will be addressed by the administration."}
-        };
-        
-        for (String[] faq : faqs) {
-            FAQItem item = new FAQItem(faq[0], faq[1]);
-            faqPanel.add(item);
-            faqPanel.add(Box.createVerticalStrut(10));
-        }
-        
-        JScrollPane scrollPane = new JScrollPane(faqPanel);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0));
-        
-        contentPanel.add(titleLabel);
-        contentPanel.add(Box.createVerticalStrut(20));
-        contentPanel.add(scrollPane);
-        
-        jPanel7.add(contentPanel, BorderLayout.CENTER);
-        jPanel7.revalidate();
-        jPanel7.repaint();
-    }
     
-    // Inner class for FAQ items - ADD THIS CLASS
-    private class FAQItem extends JPanel {
-        private JLabel questionLabel;
-        private JTextArea answerArea;
-        private boolean isExpanded = false;
-        
-        public FAQItem(String question, String answer) {
-            setLayout(new BorderLayout());
-            setBackground(CARD_BG);
-            setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(HEADER_BG, 1),
-                BorderFactory.createEmptyBorder(15, 15, 15, 15)
-            ));
-            
-            // Question panel with toggle button
-            JPanel questionPanel = new JPanel(new BorderLayout());
-            questionPanel.setBackground(CARD_BG);
-            
-            questionLabel = new JLabel(question);
-            questionLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
-            questionLabel.setForeground(HEADER_BG);
-            
-            JLabel toggleLabel = new JLabel("▶");
-            toggleLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-            toggleLabel.setForeground(HEADER_BG);
-            
-            questionPanel.add(questionLabel, BorderLayout.CENTER);
-            questionPanel.add(toggleLabel, BorderLayout.EAST);
-            
-            // Answer area (initially hidden)
-            answerArea = new JTextArea(answer);
-            answerArea.setEditable(false);
-            answerArea.setLineWrap(true);
-            answerArea.setWrapStyleWord(true);
-            answerArea.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-            answerArea.setBackground(CARD_BG);
-            answerArea.setForeground(TEXT_COLOR);
-            answerArea.setVisible(false);
-            
-            JScrollPane answerScroll = new JScrollPane(answerArea);
-            answerScroll.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-            answerScroll.setVisible(false);
-            
-            add(questionPanel, BorderLayout.NORTH);
-            add(answerScroll, BorderLayout.CENTER);
-            
-            // Add click listener to toggle answer visibility
-            questionPanel.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent e) {
-                    isExpanded = !isExpanded;
-                    answerScroll.setVisible(isExpanded);
-                    answerArea.setVisible(isExpanded);
-                    toggleLabel.setText(isExpanded ? "▼" : "▶");
-                    
-                    if (isExpanded) {
-                        setBorder(BorderFactory.createCompoundBorder(
-                            BorderFactory.createLineBorder(ACCENT_COLOR, 2),
-                            BorderFactory.createEmptyBorder(15, 15, 15, 15)
-                        ));
-                    } else {
-                        setBorder(BorderFactory.createCompoundBorder(
-                            BorderFactory.createLineBorder(HEADER_BG, 1),
-                            BorderFactory.createEmptyBorder(15, 15, 15, 15)
-                        ));
-                    }
-                    
-                    revalidate();
-                    repaint();
-                }
-            });
-            
-            // Add hover effect
-            questionPanel.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseEntered(MouseEvent e) {
-                    questionPanel.setBackground(new Color(245, 245, 245));
-                }
-                
-                @Override
-                public void mouseExited(MouseEvent e) {
-                    questionPanel.setBackground(CARD_BG);
-                }
-            });
-        }
-    }
-    
-    private void highlightActiveButton(JButton activeButton) {
-        // Reset all navigation buttons to original color
-        jButton3.setBackground(BUTTON_BG);
-        jButton4.setBackground(BUTTON_BG);
-        jButton5.setBackground(BUTTON_BG);
-        jButton6.setBackground(BUTTON_BG);
-        
-        // Highlight active button with accent color
-        activeButton.setBackground(ACCENT_COLOR);
-        activeButton.setForeground(Color.BLACK);
-    }
-    
-                                           
-
-
-
-   
-    @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
@@ -541,9 +440,22 @@ public class HomePage extends javax.swing.JFrame {
         jButton6 = new javax.swing.JButton();
         jPanel4 = new javax.swing.JPanel();
         jPanel8 = new javax.swing.JPanel();
+        jLabel5 = new javax.swing.JLabel();
         jPanel7 = new javax.swing.JPanel();
+        jLabel6 = new javax.swing.JLabel();
         jPanel6 = new javax.swing.JPanel();
+        jLabel3 = new javax.swing.JLabel();
+        jLabel7 = new javax.swing.JLabel();
+        jLabel8 = new javax.swing.JLabel();
+        jLabel9 = new javax.swing.JLabel();
+        jLabel10 = new javax.swing.JLabel();
+        jTextField1 = new javax.swing.JTextField();
+        jTextField2 = new javax.swing.JTextField();
+        jTextField3 = new javax.swing.JTextField();
+        jTextField4 = new javax.swing.JTextField();
+        jLabel11 = new javax.swing.JLabel();
         jPanel5 = new javax.swing.JPanel();
+        jLabel4 = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 
@@ -669,60 +581,136 @@ public class HomePage extends javax.swing.JFrame {
 
         jPanel8.setBackground(new java.awt.Color(255, 153, 153));
 
+        jLabel5.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel5.setText("Welcome to Our Hostel !!");
+
         javax.swing.GroupLayout jPanel8Layout = new javax.swing.GroupLayout(jPanel8);
         jPanel8.setLayout(jPanel8Layout);
         jPanel8Layout.setHorizontalGroup(
             jPanel8Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 968, Short.MAX_VALUE)
+            .addGroup(jPanel8Layout.createSequentialGroup()
+                .addGap(313, 313, 313)
+                .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 203, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(454, Short.MAX_VALUE))
         );
         jPanel8Layout.setVerticalGroup(
             jPanel8Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 390, Short.MAX_VALUE)
+            .addGroup(jPanel8Layout.createSequentialGroup()
+                .addContainerGap()
+                .addComponent(jLabel5)
+                .addContainerGap(404, Short.MAX_VALUE))
         );
 
         jPanel4.add(jPanel8, "card5");
 
         jPanel7.setBackground(new java.awt.Color(204, 255, 204));
 
+        jLabel6.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel6.setText("Frequently Asked Questions");
+
         javax.swing.GroupLayout jPanel7Layout = new javax.swing.GroupLayout(jPanel7);
         jPanel7.setLayout(jPanel7Layout);
         jPanel7Layout.setHorizontalGroup(
             jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 968, Short.MAX_VALUE)
+            .addGroup(jPanel7Layout.createSequentialGroup()
+                .addGap(312, 312, 312)
+                .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 241, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(417, Short.MAX_VALUE))
         );
         jPanel7Layout.setVerticalGroup(
             jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 390, Short.MAX_VALUE)
+            .addGroup(jPanel7Layout.createSequentialGroup()
+                .addContainerGap()
+                .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 38, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(386, Short.MAX_VALUE))
         );
 
         jPanel4.add(jPanel7, "card4");
 
         jPanel6.setBackground(new java.awt.Color(204, 204, 255));
+        jPanel6.setLayout(new org.netbeans.lib.awtextra.AbsoluteLayout());
 
-        javax.swing.GroupLayout jPanel6Layout = new javax.swing.GroupLayout(jPanel6);
-        jPanel6.setLayout(jPanel6Layout);
-        jPanel6Layout.setHorizontalGroup(
-            jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 968, Short.MAX_VALUE)
-        );
-        jPanel6Layout.setVerticalGroup(
-            jPanel6Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 390, Short.MAX_VALUE)
-        );
+        jLabel3.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel3.setForeground(new java.awt.Color(255, 255, 255));
+        jLabel3.setText("CONTACT DETAILS");
+        jPanel6.add(jLabel3, new org.netbeans.lib.awtextra.AbsoluteConstraints(331, 18, 141, -1));
+
+        jLabel7.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel7.setForeground(new java.awt.Color(255, 255, 255));
+        jLabel7.setText("Address");
+        jPanel6.add(jLabel7, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 56, 156, -1));
+
+        jLabel8.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel8.setForeground(new java.awt.Color(255, 255, 255));
+        jLabel8.setText("Contact Number");
+        jPanel6.add(jLabel8, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 289, -1, -1));
+
+        jLabel9.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel9.setForeground(new java.awt.Color(255, 255, 255));
+        jLabel9.setText("Email and Official Sites");
+        jPanel6.add(jLabel9, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 180, -1, -1));
+
+        jLabel10.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel10.setForeground(new java.awt.Color(255, 255, 255));
+        jLabel10.setText("Opening Hours");
+        jPanel6.add(jLabel10, new org.netbeans.lib.awtextra.AbsoluteConstraints(340, 60, 179, 20));
+
+        jTextField1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField1ActionPerformed(evt);
+            }
+        });
+        jPanel6.add(jTextField1, new org.netbeans.lib.awtextra.AbsoluteConstraints(320, 80, 411, 350));
+
+        jTextField2.setText("hostel.admin@org.np");
+        jTextField2.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField2ActionPerformed(evt);
+            }
+        });
+        jPanel6.add(jTextField2, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 208, 226, 69));
+
+        jTextField3.setText("+977 9804297438, ");
+        jTextField3.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField3ActionPerformed(evt);
+            }
+        });
+        jPanel6.add(jTextField3, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 323, 226, 64));
+
+        jTextField4.setText("Madhyapur Thimi Municipality, Bhaktapur District, Bagmati Zone, Nepal");
+        jTextField4.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jTextField4ActionPerformed(evt);
+            }
+        });
+        jPanel6.add(jTextField4, new org.netbeans.lib.awtextra.AbsoluteConstraints(21, 90, 226, 61));
+
+        jLabel11.setIcon(new javax.swing.ImageIcon(getClass().getResource("/Images/Screenshot 2026-01-15 223710.png"))); // NOI18N
+        jPanel6.add(jLabel11, new org.netbeans.lib.awtextra.AbsoluteConstraints(0, 0, 970, 430));
 
         jPanel4.add(jPanel6, "card3");
 
-        jPanel5.setBackground(new java.awt.Color(0, 0, 0));
+        jPanel5.setBackground(new java.awt.Color(255, 204, 204));
+
+        jLabel4.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel4.setText("About Student Hostel Management System");
 
         javax.swing.GroupLayout jPanel5Layout = new javax.swing.GroupLayout(jPanel5);
         jPanel5.setLayout(jPanel5Layout);
         jPanel5Layout.setHorizontalGroup(
             jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 968, Short.MAX_VALUE)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel5Layout.createSequentialGroup()
+                .addContainerGap(321, Short.MAX_VALUE)
+                .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 371, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(278, 278, 278))
         );
         jPanel5Layout.setVerticalGroup(
             jPanel5Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 390, Short.MAX_VALUE)
+            .addGroup(jPanel5Layout.createSequentialGroup()
+                .addContainerGap()
+                .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 31, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap(393, Short.MAX_VALUE))
         );
 
         jPanel4.add(jPanel5, "card2");
@@ -749,12 +737,11 @@ public class HomePage extends javax.swing.JFrame {
         // TODO add your handling code here:
         Login loginForm = new Login();
         loginForm.setVisible(true);
-        //this.dispose();
 
     }//GEN-LAST:event_jButton2ActionPerformed
 
     private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
-        JOptionPane.showMessageDialog(this,
+       JOptionPane.showMessageDialog(this,
         "Note: Student login requires admin registration first.\n" +
         "Ask admin to add you as a student, then login with:\n" +
         "Username: Your Full Name\n" +
@@ -762,41 +749,47 @@ public class HomePage extends javax.swing.JFrame {
         "Student Login Information",
         JOptionPane.INFORMATION_MESSAGE);
     
-    StudentLogin studentLogin = new StudentLogin();
-    studentLogin.setVisible(true);
+        StudentLogin studentLogin = new StudentLogin();
+        studentLogin.setVisible(true);
 
     }//GEN-LAST:event_jButton1ActionPerformed
 
     private void jButton3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton3ActionPerformed
-        // TODO add your handling code here:
+        // Show Home panel
         cardLayout.show(jPanel4, "card5");
-        highlightActiveButton(jButton3);
     }//GEN-LAST:event_jButton3ActionPerformed
 
     private void jButton4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton4ActionPerformed
-        // TODO add your handling code here:
+         // Show About panel
         cardLayout.show(jPanel4, "card2");
-        highlightActiveButton(jButton4);
     }//GEN-LAST:event_jButton4ActionPerformed
 
     private void jButton5ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton5ActionPerformed
-        // TODO add your handling code here:
+        // Show Contact panel
         cardLayout.show(jPanel4, "card3");
-        highlightActiveButton(jButton5);
     }//GEN-LAST:event_jButton5ActionPerformed
 
     private void jButton6ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton6ActionPerformed
-        // TODO add your handling code here:
-       cardLayout.show(jPanel4, "card4");
-        highlightActiveButton(jButton6);
+         // Show FAQs panel
+        cardLayout.show(jPanel4, "card4");
     }//GEN-LAST:event_jButton6ActionPerformed
 
-   
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
+    private void jTextField2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField2ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField2ActionPerformed
+
+    private void jTextField3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField3ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField3ActionPerformed
+
+    private void jTextField4ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField4ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_jTextField4ActionPerformed
+
+    private void jTextField1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextField1ActionPerformed
+     //initializeOpeningHours();
+    }//GEN-LAST:event_jTextField1ActionPerformed
+  public static void main(String args[]) {
         try {
             for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
@@ -804,21 +797,17 @@ public class HomePage extends javax.swing.JFrame {
                     break;
                 }
             }
-        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | javax.swing.UnsupportedLookAndFeelException ex) {
+        } catch (Exception ex) {
             logger.log(java.util.logging.Level.SEVERE, null, ex);
         }
 
-        /* Create and display the form */
         java.awt.EventQueue.invokeLater(new Runnable() {
             public void run() {
                 new HomePage().setVisible(true);
             }
         });
     }
-                    
-
-                    
-
+    
     
    
     // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -829,12 +818,25 @@ public class HomePage extends javax.swing.JFrame {
     private javax.swing.JButton jButton5;
     private javax.swing.JButton jButton6;
     private javax.swing.JLabel jLabel1;
+    private javax.swing.JLabel jLabel10;
+    private javax.swing.JLabel jLabel11;
     private javax.swing.JLabel jLabel2;
+    private javax.swing.JLabel jLabel3;
+    private javax.swing.JLabel jLabel4;
+    private javax.swing.JLabel jLabel5;
+    private javax.swing.JLabel jLabel6;
+    private javax.swing.JLabel jLabel7;
+    private javax.swing.JLabel jLabel8;
+    private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel4;
     private javax.swing.JPanel jPanel5;
     private javax.swing.JPanel jPanel6;
     private javax.swing.JPanel jPanel7;
     private javax.swing.JPanel jPanel8;
+    private javax.swing.JTextField jTextField1;
+    private javax.swing.JTextField jTextField2;
+    private javax.swing.JTextField jTextField3;
+    private javax.swing.JTextField jTextField4;
     // End of variables declaration//GEN-END:variables
 }
